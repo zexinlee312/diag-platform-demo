@@ -2,13 +2,16 @@
   <div class="log-app" :class="{ dark: ctx.theme === 'dark' }">
     <div class="tool-banner">
       <div class="banner-left">
-        <span class="tech-tag vue">Vue 3 子服务 · Wujie 微前端</span>
+        <span class="tech-tag vue">Vue 3 独立服务 · iframe 接入</span>
         <span class="runtime-tag">运行模式: {{ client.mode }}</span>
         <span class="ctx-pill">集群: <b>{{ ctx.cluster }}</b></span>
         <span class="ctx-pill">节点: <b>{{ ctx.node }}</b></span>
         <span class="ctx-pill">窗口: <b>{{ ctx.timeRange }}</b></span>
       </div>
-      <button class="btn-secondary" @click="triggerNotify">发送全局诊断通知</button>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button class="btn-secondary" @click="openReportModal">顶层导出报告弹窗</button>
+        <button class="btn-secondary" @click="triggerNotify">发送全局诊断通知</button>
+      </div>
     </div>
 
     <div class="toolbar">
@@ -138,6 +141,13 @@ function jumpToTrace(item) {
     service: item.service,
     from: 'tool-log',
   });
+}
+
+function openReportModal() {
+  client.openGlobalModal(
+    `日志诊断导出报告 (${ctx.value.node})`,
+    `该弹窗由 Vue 3 iframe 子工具请求应用中心基座在顶层弹出，避免被 iframe 区域裁切。\n\n统计摘要：\n- 集群: ${ctx.value.cluster}\n- 节点: ${ctx.value.node}\n- 过滤关键词: ${keyword.value || '(无)'}\n- 匹配日志数: ${filteredLogs.value.length} 条`
+  );
 }
 
 function triggerNotify() {

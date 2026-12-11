@@ -20,9 +20,6 @@ importers:
       vue:
         specifier: ^3.5.13
         version: 3.5.47
-      wujie-vue3:
-        specifier: ^1.0.22
-        version: 1.0.29(vue@3.5.47)
     devDependencies:
       '@vitejs/plugin-vue':
         specifier: ^5.2.1
@@ -150,10 +147,6 @@ packages:
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0-0
-
-  '@babel/runtime@7.29.17':
-    resolution: {integrity: sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw==}
-    engines: {node: '>=6.9.0'}
 
   '@babel/template@7.29.17':
     resolution: {integrity: sha512-D4nOLKOzIBwn7/Z78h3UPEwzFObmPVTukBJ9+63BijgMVeLj6mQ77FJb6YCZ4QBo6VjAk/yj4QnpKusTcBy6vA==}
@@ -819,14 +812,6 @@ packages:
     resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
     engines: {node: '>=10'}
 
-  wujie-vue3@1.0.29:
-    resolution: {integrity: sha512-OGt5Veyq/DtmFzHQCANmv8nZgu877u7ZjS5qjFpSrtKARKhLjID3x99D40a4pb3Kj5UmRatkV5Gn5hqOWpziZQ==}
-    peerDependencies:
-      vue: ^3.0.0
-
-  wujie@1.0.29:
-    resolution: {integrity: sha512-u7PmBT4l5ov7ciwmZNG8DLIRKrYrnXDa0LnAFgRQikJ/ZrVZYzzSNz6duzEJoj8/o46dnMy/g9Hh/PBYGbgFUw==}
-
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
     engines: {node: '>=10'}
@@ -932,8 +917,6 @@ snapshots:
     dependencies:
       '@babel/core': 7.29.17(supports-color@8.1.1)
       '@babel/helper-plugin-utils': 7.29.17
-
-  '@babel/runtime@7.29.17': {}
 
   '@babel/template@7.29.17':
     dependencies:
@@ -1488,15 +1471,6 @@ snapshots:
       ansi-styles: 4.3.0
       string-width: 4.2.3
       strip-ansi: 6.0.1
-
-  wujie-vue3@1.0.29(vue@3.5.47):
-    dependencies:
-      vue: 3.5.47
-      wujie: 1.0.29
-
-  wujie@1.0.29:
-    dependencies:
-      '@babel/runtime': 7.29.17
 
   y18n@5.0.8: {}
 

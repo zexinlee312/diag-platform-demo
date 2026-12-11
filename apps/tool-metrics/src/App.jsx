@@ -93,7 +93,7 @@ export default function App() {
               borderRadius: 999,
             }}
           >
-            React 18 异构子服务 · Wujie 微前端
+            React 18 独立服务 · iframe 接入
           </span>
           <span
             style={{

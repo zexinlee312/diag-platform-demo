@@ -1,23 +1,5 @@
 import { createApp } from 'vue';
 import App from './App.vue';
 
-let instance = null;
-
-function mount() {
-  instance = createApp(App);
-  instance.mount('#app');
-}
-
-function unmount() {
-  if (instance) {
-    instance.unmount();
-    instance = null;
-  }
-}
-
-if (window.__POWERED_BY_WUJIE__) {
-  window.__WUJIE_MOUNT = mount;
-  window.__WUJIE_UNMOUNT = unmount;
-} else {
-  mount();
-}
+// 纯 iframe 接入模式下，子服务无需任何微前端生命周期钩子改造，保持标准 SPA 入口即可
+createApp(App).mount('#app');

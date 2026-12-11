@@ -3,10 +3,10 @@
     <!-- 左侧统一导航菜单 -->
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-logo">D</div>
+        <div class="brand-logo">I</div>
         <div>
-          <div class="brand-title">DiagHub</div>
-          <div class="brand-sub">统一诊断应用中心</div>
+          <div class="brand-title">DiagHub · iframe 版</div>
+          <div class="brand-sub">零侵入强隔离应用中心</div>
         </div>
       </div>
 
@@ -30,7 +30,7 @@
       </div>
 
       <div class="sidebar-footer">
-        <button class="btn-register" @click="showRegisterModal = true">+ 动态注册诊断工具</button>
+        <button class="btn-register" @click="showRegisterModal = true">+ 动态注册 iframe 工具</button>
       </div>
     </aside>
 
@@ -66,6 +66,9 @@
         </div>
 
         <div class="topbar-right">
+          <span class="url-pill" title="已开启主子路由 URL 同步，刷新浏览器可恢复当前工具">
+            URL 同步: ?tool={{ activeToolId }}
+          </span>
           <span class="alive-hint">保活上限: {{ openTabs.length }}/{{ MAX_ALIVE_TABS }}</span>
           <button class="theme-toggle" @click="toggleTheme">
             {{ globalContext.theme === 'dark' ? '☀️ 浅色模式' : '🌙 深色模式' }}
@@ -73,21 +76,29 @@
         </div>
       </header>
 
-      <!-- 多 Tab 页签栏（支持状态保活与主动销毁释放内存） -->
+      <!-- 多 Tab 页签栏（iframe 保活 + 局部刷新 + 关闭销毁） -->
       <div class="tabbar">
         <div
           v-for="tab in openTabs"
           :key="tab.id"
           class="tab-item"
           :class="{ active: activeToolId === tab.id }"
-          @click="activeToolId = tab.id"
+          @click="switchTab(tab.id)"
         >
+          <span v-if="tab.loadMode === 'iframe'" class="dot" :class="{ ready: iframeReadyMap[tab.id] }"></span>
           <span>{{ tab.name }}</span>
-          <span class="tab-mode">{{ modeLabel(tab.loadMode) }}</span>
+          <button
+            v-if="tab.loadMode === 'iframe'"
+            class="tab-action"
+            title="刷新当前 iframe"
+            @click.stop="reloadIframe(tab.id)"
+          >
+            ↻
+          </button>
           <button
             v-if="openTabs.length > 1"
-            class="tab-close"
-            title="关闭并释放子工具内存"
+            class="tab-action"
+            title="关闭并释放 iframe 内存"
             @click.stop="closeTab(tab.id)"
           >
             ×
@@ -101,9 +112,9 @@
           <!-- 1. 内置应用中心概览 -->
           <section v-if="tab.loadMode === 'builtin'" v-show="activeToolId === tab.id" class="builtin-view">
             <div class="hero-card">
-              <h1>统一诊断应用中心 · 混合前端架构 Demo</h1>
+              <h1>统一诊断应用中心 · 纯 iframe 架构方案 Demo</h1>
               <p>
-                本 Demo 演示了 <b>Vue 3 基座 + Wujie 微前端 + iframe 混合接入</b> 的生产级架构，所有独立服务通过同域代理聚合在统一门户下。
+                本分支采用 <b>原生 iframe 强隔离 + 同域网关代理 + postMessage 统一 SDK + 主子 URL 同步</b> 方案。所有子服务完全零侵入，不依赖任何微前端框架。
               </p>
             </div>
 
@@ -115,51 +126,38 @@
                 </div>
                 <p class="arch-desc">{{ tool.description }}</p>
                 <div class="arch-meta">技术栈 / 端口: <code>{{ tool.stack }}</code></div>
-                <div class="arch-meta">代理入口: <code>{{ tool.entry }}</code></div>
+                <div class="arch-meta">同域入口: <code>{{ tool.entry }}</code></div>
                 <button class="btn-open" @click="openTool(tool.id)">打开工具 →</button>
               </div>
             </div>
 
             <div class="guide-card">
-              <h3>推荐验证的 4 个核心架构特性</h3>
+              <h3>本 Demo 如何解决 iframe 架构的 4 大经典痛点</h3>
               <ol>
-                <li><b>全局上下文广播</b>：修改顶部「集群 / 节点 / 深浅主题」，已打开的 Vue、React、iframe 工具会同步响应。</li>
-                <li><b>多技术栈跨工具联动</b>：打开「日志检索诊断 (Vue 3)」，点击某行 <code>排查 Trace</code> 按钮，将自动拉起并联动定位到「链路与指标诊断 (React 18)」。</li>
-                <li><b>多 Tab 状态保活与内存释放</b>：在日志工具输入过滤词、在链路工具写笔记，切换 Tab 后内容不丢失；点击 Tab 上的 <code>×</code> 则销毁实例释放内存。</li>
-                <li><b>iframe 顶层弹窗突破限制</b>：在「Web 诊断终端 (iframe)」点击「请求主应用弹出全局诊断弹窗」，弹窗会覆盖整个应用中心，突破 iframe 区域遮挡。</li>
+                <li><b>痛点 1（刷新浏览器丢失当前页）</b>：切换工具或联动跳转时实时同步地址栏（如 <code>?tool=tool-metrics&amp;traceId=tr-98f2a1</code>），刷新页面可自动恢复。</li>
+                <li><b>痛点 2（弹窗被锁在 iframe 内部）</b>：在「日志检索诊断」点击 <code>顶层导出报告弹窗</code> 或在「Web 诊断终端」点击 <code>请求主应用弹出全局诊断弹窗</code>，均由基座在全屏顶层弹出。</li>
+                <li><b>痛点 3（切换白屏 vs 内存爆炸）</b>：使用 <code>v-show</code> 保活多 Tab（搜索词/笔记不丢失），同时设置 <code>MAX_ALIVE_TABS</code> LRU 上限并支持点击 Tab 上 <code>×</code> 彻底销毁释放内存。</li>
+                <li><b>痛点 4（跨域 Cookie 与初始消息竞态）</b>：通过同域网关挂载在 <code>/tools/*</code> 下，且子工具加载后主动发送 <code>IFRAME_READY</code> 握手包拉取最新上下文。</li>
               </ol>
             </div>
           </section>
 
-          <!-- 2. Wujie 微前端接入（支持 Vue/React 等异构服务，原生保活） -->
-          <div
-            v-else-if="tab.loadMode === 'wujie'"
-            v-show="activeToolId === tab.id"
-            class="micro-container"
-          >
-            <WujieVue
-              width="100%"
-              height="100%"
-              :name="tab.id"
-              :url="resolveEntryUrl(tab.entry)"
-              :sync="false"
-              :alive="true"
-              :props="{ context: globalContext, navParams: navParamsMap[tab.id] || {} }"
-            />
-          </div>
-
-          <!-- 3. iframe 接入（零改造接入独立/遗留/第三方工具，v-show 保持活跃） -->
+          <!-- 2. 纯 iframe 接入容器 -->
           <div
             v-else-if="tab.loadMode === 'iframe'"
             v-show="activeToolId === tab.id"
             class="iframe-container"
           >
+            <div v-if="!iframeReadyMap[tab.id]" class="iframe-loading">
+              正在加载独立服务「{{ tab.name }}」({{ tab.entry }}) ...
+            </div>
             <iframe
+              :key="`${tab.id}-${reloadNonce[tab.id] || 0}`"
               :ref="(el) => setIframeRef(tab.id, el)"
               :src="resolveIframeUrl(tab.entry, tab.id)"
               class="tool-iframe"
               title="iframe diagnostic tool"
-              @load="syncContextToIframe(tab.id)"
+              @load="onIframeLoad(tab.id)"
             />
           </div>
         </template>
@@ -171,7 +169,7 @@
       <span>[{{ toast.toolId }}] {{ toast.message }}</span>
     </div>
 
-    <!-- 全局模态弹窗（供微前端或 iframe 子工具请求弹出，覆盖全屏） -->
+    <!-- 全局模态弹窗（解决 iframe 弹窗遮挡受限的核心方案） -->
     <div v-if="globalModal" class="modal-backdrop" @click.self="globalModal = null">
       <div class="modal-box">
         <div class="modal-header">
@@ -182,34 +180,27 @@
           <pre>{{ globalModal.content }}</pre>
         </div>
         <div class="modal-footer">
-          <span class="modal-source">来源工具: {{ globalModal.toolId }}</span>
+          <span class="modal-source">来源工具 (iframe): {{ globalModal.toolId }}</span>
           <button class="btn-open" @click="globalModal = null">关闭</button>
         </div>
       </div>
     </div>
 
-    <!-- 动态注册新工具弹窗 -->
+    <!-- 动态注册新 iframe 工具弹窗 -->
     <div v-if="showRegisterModal" class="modal-backdrop" @click.self="showRegisterModal = false">
       <div class="modal-box">
         <div class="modal-header">
-          <h3>动态上架新诊断工具（无需修改基座代码）</h3>
+          <h3>动态上架新 iframe 诊断工具</h3>
           <button class="modal-x" @click="showRegisterModal = false">×</button>
         </div>
         <form class="register-form" @submit.prevent="registerNewTool">
           <label>
             工具名称
-            <input v-model="newTool.name" required placeholder="例如：FlameGraph 性能分析" />
+            <input v-model="newTool.name" required placeholder="例如：Grafana 监控面板" />
           </label>
           <label>
-            接入方式
-            <select v-model="newTool.loadMode">
-              <option value="iframe">iframe（零改造外部/独立站点）</option>
-              <option value="wujie">wujie（微前端应用）</option>
-            </select>
-          </label>
-          <label>
-            入口地址 (URL / 代理路径)
-            <input v-model="newTool.entry" required placeholder="/embed/tool-terminal/" />
+            入口地址 (同域路径或外部 URL)
+            <input v-model="newTool.entry" required placeholder="/tools/tool-terminal/" />
           </label>
           <label>
             工具说明
@@ -227,17 +218,17 @@
 
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
-import WujieVue from 'wujie-vue3';
 import { MSG_TYPE } from '@diag/sdk';
 import { INITIAL_TOOL_REGISTRY } from './registry';
 
-const { bus, destroyApp } = WujieVue;
 const MAX_ALIVE_TABS = 4;
 
 const tools = ref([...INITIAL_TOOL_REGISTRY]);
 const openTabs = ref([INITIAL_TOOL_REGISTRY[0]]);
 const activeToolId = ref('overview');
 const navParamsMap = reactive({});
+const iframeReadyMap = reactive({});
+const reloadNonce = reactive({});
 
 const globalContext = reactive({
   cluster: 'prod-cn-east-01',
@@ -252,9 +243,8 @@ const globalModal = ref(null);
 const showRegisterModal = ref(false);
 const newTool = reactive({
   name: '',
-  loadMode: 'iframe',
-  entry: '/embed/tool-terminal/',
-  description: '通过配置中心动态注册的诊断工具',
+  entry: '/tools/tool-terminal/',
+  description: '通过配置中心动态注册的独立 iframe 诊断工具',
 });
 
 const iframeRefs = new Map();
@@ -278,9 +268,7 @@ const groupedTools = computed(() => {
 });
 
 function modeLabel(mode) {
-  if (mode === 'wujie') return '微前端';
-  if (mode === 'iframe') return 'iframe';
-  return '基座';
+  return mode === 'iframe' ? 'iframe' : '基座';
 }
 
 function resolveEntryUrl(entry) {
@@ -296,6 +284,24 @@ function resolveIframeUrl(entry, toolId) {
   return `${base}${base.includes('?') ? '&' : '?'}${qs}`;
 }
 
+/** 将当前激活工具与参数同步到浏览器地址栏，解决 iframe 刷新丢失状态痛点 */
+function syncBrowserUrl(toolId, params = null) {
+  const url = new URL(window.location.href);
+  url.search = '';
+  if (toolId && toolId !== 'overview') {
+    url.searchParams.set('tool', toolId);
+    const activeParams = params || navParamsMap[toolId];
+    if (activeParams) {
+      for (const [k, v] of Object.entries(activeParams)) {
+        if (k !== 'tool' && v !== undefined && v !== null && v !== '') {
+          url.searchParams.set(k, String(v));
+        }
+      }
+    }
+  }
+  window.history.replaceState(null, '', url.toString());
+}
+
 function showToast(toolId, level, message) {
   toast.value = { toolId, level, message };
   clearTimeout(toastTimer);
@@ -304,52 +310,64 @@ function showToast(toolId, level, message) {
   }, 3500);
 }
 
-function openTool(toolId, params = null) {
+function openTool(toolId, params = null, shouldSyncUrl = true) {
   const target = tools.value.find((t) => t.id === toolId);
   if (!target) return;
 
-  if (params) {
+  if (params && Object.keys(params).length > 0) {
     navParamsMap[toolId] = { ...params };
   }
 
   const existing = openTabs.value.find((t) => t.id === toolId);
   if (!existing) {
-    // 超过保活上限时，按简单 LRU 淘汰最早打开的非 overview Tab，防止重型诊断工具内存溢出
+    // 超过保活上限时按 LRU 回收最久未访问的非概览 Tab，释放 iframe 内存
     if (openTabs.value.length >= MAX_ALIVE_TABS) {
       const evictCandidate = openTabs.value.find((t) => t.id !== 'overview' && t.id !== activeToolId.value);
       if (evictCandidate) {
         closeTab(evictCandidate.id);
       }
     }
+    if (target.loadMode === 'iframe') {
+      iframeReadyMap[toolId] = false;
+    }
     openTabs.value.push(target);
+  } else if (params && target.loadMode === 'iframe') {
+    // 已保活的 iframe 通过 postMessage 实时推送新参数，无需整页刷新
+    const frame = iframeRefs.get(toolId);
+    frame?.contentWindow?.postMessage(
+      { type: MSG_TYPE.NAVIGATE_TOOL, payload: { toolId, params } },
+      window.location.origin
+    );
   }
 
   activeToolId.value = toolId;
-
-  // 若子工具已经挂载，实时下发联动参数
-  if (params) {
-    if (target.loadMode === 'wujie') {
-      bus.$emit(`${MSG_TYPE.NAVIGATE_TOOL}:${toolId}`, params);
-    } else if (target.loadMode === 'iframe') {
-      const frame = iframeRefs.get(toolId);
-      frame?.contentWindow?.postMessage(
-        { type: MSG_TYPE.NAVIGATE_TOOL, payload: { toolId, params } },
-        '*'
-      );
-    }
+  if (shouldSyncUrl) {
+    syncBrowserUrl(toolId, params);
   }
+}
+
+function switchTab(toolId) {
+  activeToolId.value = toolId;
+  syncBrowserUrl(toolId);
+}
+
+function reloadIframe(toolId) {
+  iframeReadyMap[toolId] = false;
+  reloadNonce[toolId] = (reloadNonce[toolId] || 0) + 1;
 }
 
 function closeTab(toolId) {
   const idx = openTabs.value.findIndex((t) => t.id === toolId);
   if (idx === -1) return;
-  const [removed] = openTabs.value.splice(idx, 1);
-  if (removed.loadMode === 'wujie') {
-    destroyApp(removed.id);
-  }
+  openTabs.value.splice(idx, 1);
+  delete iframeReadyMap[toolId];
+  iframeRefs.delete(toolId);
+
   if (activeToolId.value === toolId) {
     const fallback = openTabs.value[Math.max(0, idx - 1)];
-    activeToolId.value = fallback ? fallback.id : 'overview';
+    const nextId = fallback ? fallback.id : 'overview';
+    activeToolId.value = nextId;
+    syncBrowserUrl(nextId);
   }
 }
 
@@ -357,18 +375,31 @@ function toggleTheme() {
   globalContext.theme = globalContext.theme === 'dark' ? 'light' : 'dark';
 }
 
+function getIframeTargetOrigin(toolId) {
+  const tool = tools.value.find((t) => t.id === toolId);
+  if (!tool?.entry) return window.location.origin;
+  try {
+    return new URL(resolveEntryUrl(tool.entry)).origin;
+  } catch {
+    return window.location.origin;
+  }
+}
+
 function syncContextToIframe(toolId) {
   const frame = iframeRefs.get(toolId);
   if (!frame?.contentWindow) return;
   frame.contentWindow.postMessage(
     { type: MSG_TYPE.CONTEXT_SYNC, payload: { ...globalContext } },
-    '*'
+    getIframeTargetOrigin(toolId)
   );
 }
 
+function onIframeLoad(toolId) {
+  iframeReadyMap[toolId] = true;
+  syncContextToIframe(toolId);
+}
+
 function broadcastContext() {
-  const snapshot = { ...globalContext };
-  bus.$emit(MSG_TYPE.CONTEXT_SYNC, snapshot);
   for (const [id] of iframeRefs.entries()) {
     syncContextToIframe(id);
   }
@@ -388,22 +419,26 @@ function registerNewTool() {
     id,
     name: newTool.name.trim(),
     category: '动态上架工具',
-    loadMode: newTool.loadMode,
+    loadMode: 'iframe',
     entry: newTool.entry.trim(),
-    description: newTool.description.trim() || '动态注册诊断工具',
-    stack: newTool.loadMode === 'iframe' ? 'External / iframe' : 'Micro-Frontend',
+    description: newTool.description.trim() || '动态注册的 iframe 诊断工具',
+    stack: 'External / iframe',
   };
   tools.value.push(item);
   showRegisterModal.value = false;
   newTool.name = '';
   openTool(id);
-  showToast('portal', 'success', `已动态上架工具「${item.name}」`);
+  showToast('portal', 'success', `已动态上架 iframe 工具「${item.name}」`);
 }
 
 function handleIframeMessage(event) {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
-  if (data.type === MSG_TYPE.REQUEST_CONTEXT && data.toolId) {
+
+  if (data.type === MSG_TYPE.IFRAME_READY && data.toolId) {
+    iframeReadyMap[data.toolId] = true;
+    syncContextToIframe(data.toolId);
+  } else if (data.type === MSG_TYPE.REQUEST_CONTEXT && data.toolId) {
     syncContextToIframe(data.toolId);
   } else if (data.type === MSG_TYPE.NAVIGATE_TOOL && data.payload?.toolId) {
     openTool(data.payload.toolId, data.payload.params || {});
@@ -414,21 +449,27 @@ function handleIframeMessage(event) {
   }
 }
 
+function restoreFromUrl() {
+  const search = new URLSearchParams(window.location.search);
+  const targetTool = search.get('tool');
+  if (!targetTool || targetTool === 'overview') return;
+
+  const extraParams = {};
+  for (const [k, v] of search.entries()) {
+    if (k !== 'tool') extraParams[k] = v;
+  }
+  openTool(targetTool, Object.keys(extraParams).length > 0 ? extraParams : null, false);
+}
+
 onMounted(() => {
-  bus.$on(MSG_TYPE.NAVIGATE_TOOL, ({ toolId, params }) => {
-    openTool(toolId, params);
-  });
-  bus.$on(MSG_TYPE.GLOBAL_NOTIFY, ({ toolId, level, message }) => {
-    showToast(toolId, level, message);
-  });
-  bus.$on(MSG_TYPE.OPEN_GLOBAL_MODAL, (payload) => {
-    globalModal.value = payload;
-  });
   window.addEventListener('message', handleIframeMessage);
+  window.addEventListener('popstate', restoreFromUrl);
+  restoreFromUrl();
 });
 
 onUnmounted(() => {
   window.removeEventListener('message', handleIframeMessage);
+  window.removeEventListener('popstate', restoreFromUrl);
 });
 </script>
 
@@ -467,7 +508,7 @@ onUnmounted(() => {
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  background: #2563eb;
+  background: #d97706;
   color: #fff;
   font-weight: 800;
   display: grid;
@@ -539,10 +580,6 @@ onUnmounted(() => {
   border-radius: 999px;
   font-weight: 600;
   white-space: nowrap;
-}
-.mode-badge.wujie {
-  background: #065f46;
-  color: #6ee7b7;
 }
 .mode-badge.iframe {
   background: #92400e;
@@ -624,6 +661,20 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
 }
+.url-pill {
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.dark .url-pill {
+  background: #1e3a8a;
+  color: #93c5fd;
+  border-color: #1d4ed8;
+}
 .alive-hint {
   font-size: 12px;
   color: #64748b;
@@ -682,18 +733,27 @@ onUnmounted(() => {
   background: #020617;
   color: #f8fafc;
 }
-.tab-mode {
-  font-size: 10px;
-  opacity: 0.7;
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
 }
-.tab-close {
+.dot.ready {
+  background: #22c55e;
+}
+.tab-action {
   background: transparent;
   border: none;
   color: inherit;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
   padding: 0 2px;
+  opacity: 0.75;
+}
+.tab-action:hover {
+  opacity: 1;
 }
 
 .workspace {
@@ -701,10 +761,24 @@ onUnmounted(() => {
   position: relative;
   overflow: auto;
 }
-.micro-container,
 .iframe-container {
   width: 100%;
   height: 100%;
+  position: relative;
+}
+.iframe-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(248, 250, 252, 0.9);
+  color: #475569;
+  font-size: 13px;
+  z-index: 10;
+}
+.dark .iframe-loading {
+  background: rgba(15, 23, 42, 0.9);
+  color: #cbd5e1;
 }
 .tool-iframe {
   width: 100%;
@@ -904,8 +978,7 @@ onUnmounted(() => {
   font-size: 12px;
   font-weight: 600;
 }
-.register-form input,
-.register-form select {
+.register-form input {
   padding: 8px 10px;
   border-radius: 7px;
   border: 1px solid #cbd5e1;

@@ -1,17 +1,17 @@
 /**
- * 统一诊断工具接入 SDK
- * 自动兼容三种运行模式：
- * 1. wujie 微前端子应用模式
- * 2. iframe 嵌套模式（跨服务 / 第三方工具）
- * 3. standalone 独立运行模式（方便子团队脱离基座单独本地开发）
+ * 纯 iframe 架构统一接入 SDK
+ * 运行模式：
+ * 1. iframe 嵌套模式：通过 postMessage 与应用中心基座进行握手、上下文同步、跨工具联动与顶层弹窗调用
+ * 2. standalone 独立运行模式：子工具脱离基座直接访问时使用本地 Mock 上下文，方便独立开发调试
  */
 
 export const MSG_TYPE = {
+  IFRAME_READY: 'DIAG_IFRAME_READY',
+  REQUEST_CONTEXT: 'DIAG_REQUEST_CONTEXT',
   CONTEXT_SYNC: 'DIAG_CONTEXT_SYNC',
   NAVIGATE_TOOL: 'DIAG_NAVIGATE_TOOL',
   GLOBAL_NOTIFY: 'DIAG_GLOBAL_NOTIFY',
   OPEN_GLOBAL_MODAL: 'DIAG_OPEN_GLOBAL_MODAL',
-  REQUEST_CONTEXT: 'DIAG_REQUEST_CONTEXT',
 };
 
 const DEFAULT_MOCK_CONTEXT = {
@@ -23,9 +23,6 @@ const DEFAULT_MOCK_CONTEXT = {
 };
 
 export function detectRuntimeMode() {
-  if (typeof window !== 'undefined' && window.__POWERED_BY_WUJIE__) {
-    return 'wujie';
-  }
   if (typeof window !== 'undefined' && window.parent !== window) {
     return 'iframe';
   }
@@ -40,7 +37,7 @@ export function createToolClient(toolId) {
   let currentContext = { ...DEFAULT_MOCK_CONTEXT };
   let currentNavParams = {};
 
-  // 从 URL 读取初始化跳转参数
+  // 从 URL Query 读取初始上下文与跳转参数（支持刷新保留或直链分享）
   if (typeof window !== 'undefined') {
     const search = new URLSearchParams(window.location.search);
     const paramsObj = {};
@@ -52,30 +49,15 @@ export function createToolClient(toolId) {
     }
   }
 
-  if (mode === 'wujie') {
-    const props = window.$wujie?.props || {};
-    if (props.context) {
-      currentContext = { ...props.context };
-    }
-    if (props.navParams) {
-      currentNavParams = { ...currentNavParams, ...props.navParams };
-    }
-
-    const bus = window.$wujie?.bus;
-    if (bus) {
-      bus.$on(MSG_TYPE.CONTEXT_SYNC, (ctx) => {
-        currentContext = { ...ctx };
-        contextListeners.forEach((cb) => cb(currentContext));
-      });
-      bus.$on(`${MSG_TYPE.NAVIGATE_TOOL}:${toolId}`, (params) => {
-        currentNavParams = { ...(params || {}) };
-        navParamsListeners.forEach((cb) => cb(currentNavParams));
-      });
-    }
-  } else if (mode === 'iframe') {
+  if (mode === 'iframe') {
     const onMessage = (event) => {
+      // 同域校验（开发/生产同域部署下生效；如需跨域可将白名单传入配置）
+      if (event.origin && event.origin !== window.location.origin) {
+        return;
+      }
       const data = event.data;
       if (!data || typeof data !== 'object') return;
+
       if (data.type === MSG_TYPE.CONTEXT_SYNC && data.payload) {
         currentContext = { ...data.payload };
         contextListeners.forEach((cb) => cb(currentContext));
@@ -85,9 +67,16 @@ export function createToolClient(toolId) {
         navParamsListeners.forEach((cb) => cb(currentNavParams));
       }
     };
+
     window.addEventListener('message', onMessage);
-    // 主动向父窗口请求最新上下文
-    window.parent.postMessage({ type: MSG_TYPE.REQUEST_CONTEXT, toolId }, '*');
+
+    // 主动向基座发送就绪握手 & 请求最新上下文（避免基座先发消息时子页面尚未挂载监听）
+    window.parent.postMessage({ type: MSG_TYPE.IFRAME_READY, toolId }, window.location.origin);
+    window.parent.postMessage({ type: MSG_TYPE.REQUEST_CONTEXT, toolId }, window.location.origin);
+  }
+
+  function postToParent(message) {
+    window.parent.postMessage(message, window.location.origin);
   }
 
   return {
@@ -112,39 +101,33 @@ export function createToolClient(toolId) {
     },
     /** 联动跳转到另一个诊断工具并携带参数 */
     navigateToTool(targetToolId, params = {}) {
-      if (mode === 'wujie') {
-        window.$wujie?.bus?.$emit(MSG_TYPE.NAVIGATE_TOOL, { toolId: targetToolId, params });
-      } else if (mode === 'iframe') {
-        window.parent.postMessage(
-          { type: MSG_TYPE.NAVIGATE_TOOL, payload: { toolId: targetToolId, params } },
-          '*'
-        );
+      if (mode === 'iframe') {
+        postToParent({
+          type: MSG_TYPE.NAVIGATE_TOOL,
+          payload: { toolId: targetToolId, params },
+        });
       } else {
         alert(`[Standalone 模拟] 联动跳转到工具 "${targetToolId}"，参数：${JSON.stringify(params)}`);
       }
     },
-    /** 触发应用中心全局提示 */
+    /** 触发应用中心全局 Toast 通知 */
     notify(level, message) {
-      if (mode === 'wujie') {
-        window.$wujie?.bus?.$emit(MSG_TYPE.GLOBAL_NOTIFY, { toolId, level, message });
-      } else if (mode === 'iframe') {
-        window.parent.postMessage(
-          { type: MSG_TYPE.GLOBAL_NOTIFY, payload: { toolId, level, message } },
-          '*'
-        );
+      if (mode === 'iframe') {
+        postToParent({
+          type: MSG_TYPE.GLOBAL_NOTIFY,
+          payload: { toolId, level, message },
+        });
       } else {
         console.log(`[Standalone Notify][${level}]`, message);
       }
     },
-    /** 请求应用中心弹出全局弹窗（解决 iframe 弹窗无法覆盖左侧菜单的问题） */
+    /** 请求应用中心在顶层弹出全局模态框（解决 iframe 弹窗无法覆盖菜单的问题） */
     openGlobalModal(title, content, meta = {}) {
-      if (mode === 'wujie') {
-        window.$wujie?.bus?.$emit(MSG_TYPE.OPEN_GLOBAL_MODAL, { toolId, title, content, meta });
-      } else if (mode === 'iframe') {
-        window.parent.postMessage(
-          { type: MSG_TYPE.OPEN_GLOBAL_MODAL, payload: { toolId, title, content, meta } },
-          '*'
-        );
+      if (mode === 'iframe') {
+        postToParent({
+          type: MSG_TYPE.OPEN_GLOBAL_MODAL,
+          payload: { toolId, title, content, meta },
+        });
       } else {
         alert(`[Standalone Modal] ${title}\n\n${content}`);
       }

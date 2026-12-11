@@ -2,26 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 
-let root = null;
-
-function mount() {
-  const container = document.getElementById('root');
-  if (container) {
-    root = ReactDOM.createRoot(container);
-    root.render(<App />);
-  }
-}
-
-function unmount() {
-  if (root) {
-    root.unmount();
-    root = null;
-  }
-}
-
-if (window.__POWERED_BY_WUJIE__) {
-  window.__WUJIE_MOUNT = mount;
-  window.__WUJIE_UNMOUNT = unmount;
-} else {
-  mount();
+// 纯 iframe 接入模式下，保持标准 React 18 入口即可，无需任何微前端钩子
+const container = document.getElementById('root');
+if (container) {
+  ReactDOM.createRoot(container).render(<App />);
 }

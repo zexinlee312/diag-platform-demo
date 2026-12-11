@@ -2,26 +2,28 @@ server {
     listen 80;
     server_name diag.example.com;
 
-    # 1. 统一应用中心（Vue 3 基座）
+    # 允许同域 iframe 嵌套，防止被第三方站点恶意点击劫持
+    add_header X-Frame-Options SAMEORIGIN;
+    add_header Content-Security-Policy "frame-ancestors 'self'";
+
+    # 1. 统一应用中心（纯 iframe 门户基座）
     location / {
         proxy_pass http://portal-service:80;
         try_files $uri $uri/ /index.html;
     }
 
-    # 2. 自研日志诊断工具（Vue 3，Wujie 微前端接入）
-    location /micro/tool-log/ {
-        proxy_pass http://tool-log-service:80/micro/tool-log/;
-        add_header Access-Control-Allow-Origin *;
+    # 2. 日志检索诊断服务（Vue 3，零改造 iframe 接入）
+    location /tools/tool-log/ {
+        proxy_pass http://tool-log-service:80/tools/tool-log/;
     }
 
-    # 3. 自研链路与指标诊断工具（React 18，Wujie 微前端接入）
-    location /micro/tool-metrics/ {
-        proxy_pass http://tool-metrics-service:80/micro/tool-metrics/;
-        add_header Access-Control-Allow-Origin *;
+    # 3. 链路与指标诊断服务（React 18，零改造 iframe 接入）
+    location /tools/tool-metrics/ {
+        proxy_pass http://tool-metrics-service:80/tools/tool-metrics/;
     }
 
-    # 4. 独立 / 第三方 Web 终端（原生 JS，iframe 接入）
-    location /embed/tool-terminal/ {
-        proxy_pass http://tool-terminal-service:80/embed/tool-terminal/;
+    # 4. Web 诊断终端服务（原生 JS，零改造 iframe 接入）
+    location /tools/tool-terminal/ {
+        proxy_pass http://tool-terminal-service:80/tools/tool-terminal/;
     }
 }

@@ -7,18 +7,18 @@ export default defineConfig({
     port: 5173,
     host: '0.0.0.0',
     proxy: {
-      // 同域网关代理：模拟生产环境 Nginx 按路径分发给不同前端服务
-      '/micro/tool-log': {
+      // 同域网关代理：所有独立前端服务统一挂载在同域 /tools/* 路径下，彻底规避跨域 Cookie 限制
+      '/tools/tool-log': {
         target: 'http://127.0.0.1:5174',
         changeOrigin: true,
         ws: true,
       },
-      '/micro/tool-metrics': {
+      '/tools/tool-metrics': {
         target: 'http://127.0.0.1:5175',
         changeOrigin: true,
         ws: true,
       },
-      '/embed/tool-terminal': {
+      '/tools/tool-terminal': {
         target: 'http://127.0.0.1:5176',
         changeOrigin: true,
         ws: true,
