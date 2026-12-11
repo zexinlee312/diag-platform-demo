@@ -1,0 +1,27 @@
+server {
+    listen 80;
+    server_name diag.example.com;
+
+    # 1. 统一应用中心（Vue 3 基座）
+    location / {
+        proxy_pass http://portal-service:80;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # 2. 自研日志诊断工具（Vue 3，Wujie 微前端接入）
+    location /micro/tool-log/ {
+        proxy_pass http://tool-log-service:80/micro/tool-log/;
+        add_header Access-Control-Allow-Origin *;
+    }
+
+    # 3. 自研链路与指标诊断工具（React 18，Wujie 微前端接入）
+    location /micro/tool-metrics/ {
+        proxy_pass http://tool-metrics-service:80/micro/tool-metrics/;
+        add_header Access-Control-Allow-Origin *;
+    }
+
+    # 4. 独立 / 第三方 Web 终端（原生 JS，iframe 接入）
+    location /embed/tool-terminal/ {
+        proxy_pass http://tool-terminal-service:80/embed/tool-terminal/;
+    }
+}

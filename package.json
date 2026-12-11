@@ -1,0 +1,16 @@
+{
+  "name": "diag-platform-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "统一应用中心 + 多类型诊断工具混合接入架构 Demo（Vue3 基座 + Wujie 微前端 + iframe + 统一通信 SDK）",
+  "scripts": {
+    "dev": "concurrently -n portal,log,metrics,terminal -c cyan,green,yellow,magenta \"pnpm --filter @diag/portal dev\" \"pnpm --filter @diag/tool-log dev\" \"pnpm --filter @diag/tool-metrics dev\" \"pnpm --filter @diag/tool-terminal dev\"",
+    "dev:portal": "pnpm --filter @diag/portal dev",
+    "dev:log": "pnpm --filter @diag/tool-log dev",
+    "dev:metrics": "pnpm --filter @diag/tool-metrics dev",
+    "dev:terminal": "pnpm --filter @diag/tool-terminal dev"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
