@@ -101,9 +101,9 @@
           <!-- 1. 内置应用中心概览 -->
           <section v-if="tab.loadMode === 'builtin'" v-show="activeToolId === tab.id" class="builtin-view">
             <div class="hero-card">
-              <h1>统一诊断应用中心 · 混合前端架构 Demo</h1>
+              <h1>统一诊断应用中心 · 三层分级混合接入 Demo</h1>
               <p>
-                本 Demo 演示了 <b>Vue 3 基座 + Wujie 微前端 + iframe 混合接入</b> 的生产级架构，所有独立服务通过同域代理聚合在统一门户下。
+                本 Demo 演示了 <b>Monorepo 子包源码直引（异步懒加载） + Wujie 微前端（Vue/React 异构） + iframe（零改造外部工具）</b> 的三层分级架构，所有独立服务通过同域代理聚合在统一门户下。
               </p>
             </div>
 
@@ -115,17 +115,18 @@
                 </div>
                 <p class="arch-desc">{{ tool.description }}</p>
                 <div class="arch-meta">技术栈 / 端口: <code>{{ tool.stack }}</code></div>
-                <div class="arch-meta">代理入口: <code>{{ tool.entry }}</code></div>
+                <div class="arch-meta">入口: <code>{{ tool.entry }}</code></div>
                 <button class="btn-open" @click="openTool(tool.id)">打开工具 →</button>
               </div>
             </div>
 
             <div class="guide-card">
-              <h3>推荐验证的 4 个核心架构特性</h3>
+              <h3>推荐验证的 5 个核心架构特性</h3>
               <ol>
-                <li><b>全局上下文广播</b>：修改顶部「集群 / 节点 / 深浅主题」，已打开的 Vue、React、iframe 工具会同步响应。</li>
-                <li><b>多技术栈跨工具联动</b>：打开「日志检索诊断 (Vue 3)」，点击某行 <code>排查 Trace</code> 按钮，将自动拉起并联动定位到「链路与指标诊断 (React 18)」。</li>
-                <li><b>多 Tab 状态保活与内存释放</b>：在日志工具输入过滤词、在链路工具写笔记，切换 Tab 后内容不丢失；点击 Tab 上的 <code>×</code> 则销毁实例释放内存。</li>
+                <li><b>Monorepo 零端口懒加载接入</b>：打开「节点健康体检 (Monorepo)」，它直接以工作区子包形式按需加载并用 <code>&lt;KeepAlive&gt;</code> 保活，通过统一 SDK 与微前端/iframe 工具共享同一套通信协议。</li>
+                <li><b>全局上下文广播</b>：修改顶部「集群 / 节点 / 深浅主题」，已打开的 Monorepo、Vue 微前端、React 微前端和 iframe 工具会同步响应。</li>
+                <li><b>跨接入方式/跨技术栈联动</b>：在「节点健康体检 (Monorepo)」点击 <code>联动排查节点日志</code> 跳到「日志检索诊断 (Vue 3 微前端)」，再点击 <code>排查 Trace</code> 跳到「链路与指标诊断 (React 18 微前端)」。</li>
+                <li><b>多 Tab 状态保活与内存释放</b>：各工具内勾选状态、搜索词、笔记在切换 Tab 后完整保留；点击 Tab 上的 <code>×</code> 则销毁对应实例（包含 KeepAlive 缓存）释放内存。</li>
                 <li><b>iframe 顶层弹窗突破限制</b>：在「Web 诊断终端 (iframe)」点击「请求主应用弹出全局诊断弹窗」，弹窗会覆盖整个应用中心，突破 iframe 区域遮挡。</li>
               </ol>
             </div>
@@ -163,6 +164,15 @@
             />
           </div>
         </template>
+
+        <!-- 4. Monorepo 本地子包异步懒加载 + KeepAlive 保活（由 openTabs 控制销毁） -->
+        <KeepAlive :include="aliveMonorepoNames">
+          <component
+            :is="MONOREPO_COMPONENT_MAP[activeToolId]"
+            v-if="activeTab?.loadMode === 'monorepo' && MONOREPO_COMPONENT_MAP[activeToolId]"
+            :key="activeToolId"
+          />
+        </KeepAlive>
       </main>
     </div>
 
@@ -226,13 +236,18 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import WujieVue from 'wujie-vue3';
-import { MSG_TYPE } from '@diag/sdk';
+import { MSG_TYPE, initMonorepoBridge } from '@diag/sdk';
 import { INITIAL_TOOL_REGISTRY } from './registry';
 
 const { bus, destroyApp } = WujieVue;
-const MAX_ALIVE_TABS = 4;
+const MAX_ALIVE_TABS = 5;
+
+// Monorepo 本地子包注册映射：异步懒加载，打开对应菜单时才下载渲染
+const MONOREPO_COMPONENT_MAP = {
+  'tool-health': defineAsyncComponent(() => import('@diag/tool-health')),
+};
 
 const tools = ref([...INITIAL_TOOL_REGISTRY]);
 const openTabs = ref([INITIAL_TOOL_REGISTRY[0]]);
@@ -245,6 +260,15 @@ const globalContext = reactive({
   timeRange: '15m',
   theme: 'light',
   operator: 'platform-admin',
+});
+
+const monorepoBridge = initMonorepoBridge({
+  getContext: () => ({ ...globalContext }),
+  onNavigate: (toolId, params) => openTool(toolId, params),
+  onNotify: ({ toolId, level, message }) => showToast(toolId, level, message),
+  onOpenModal: (payload) => {
+    globalModal.value = payload;
+  },
 });
 
 const toast = ref(null);
@@ -268,6 +292,11 @@ function setIframeRef(id, el) {
   }
 }
 
+const activeTab = computed(() => openTabs.value.find((t) => t.id === activeToolId.value));
+const aliveMonorepoNames = computed(() =>
+  openTabs.value.filter((t) => t.loadMode === 'monorepo').map((t) => t.id)
+);
+
 const groupedTools = computed(() => {
   const map = new Map();
   for (const t of tools.value) {
@@ -278,6 +307,7 @@ const groupedTools = computed(() => {
 });
 
 function modeLabel(mode) {
+  if (mode === 'monorepo') return 'Monorepo';
   if (mode === 'wujie') return '微前端';
   if (mode === 'iframe') return 'iframe';
   return '基座';
@@ -328,7 +358,9 @@ function openTool(toolId, params = null) {
 
   // 若子工具已经挂载，实时下发联动参数
   if (params) {
-    if (target.loadMode === 'wujie') {
+    if (target.loadMode === 'monorepo') {
+      monorepoBridge.pushNavParams(toolId, params);
+    } else if (target.loadMode === 'wujie') {
       bus.$emit(`${MSG_TYPE.NAVIGATE_TOOL}:${toolId}`, params);
     } else if (target.loadMode === 'iframe') {
       const frame = iframeRefs.get(toolId);
@@ -368,6 +400,7 @@ function syncContextToIframe(toolId) {
 
 function broadcastContext() {
   const snapshot = { ...globalContext };
+  monorepoBridge.syncContext(snapshot);
   bus.$emit(MSG_TYPE.CONTEXT_SYNC, snapshot);
   for (const [id] of iframeRefs.entries()) {
     syncContextToIframe(id);
@@ -539,6 +572,10 @@ onUnmounted(() => {
   border-radius: 999px;
   font-weight: 600;
   white-space: nowrap;
+}
+.mode-badge.monorepo {
+  background: #581c87;
+  color: #e9d5ff;
 }
 .mode-badge.wujie {
   background: #065f46;

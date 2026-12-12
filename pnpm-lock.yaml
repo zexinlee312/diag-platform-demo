@@ -17,6 +17,9 @@ importers:
       '@diag/sdk':
         specifier: workspace:*
         version: link:../../packages/diag-sdk
+      '@diag/tool-health':
+        specifier: workspace:*
+        version: link:../../packages/tool-health
       vue:
         specifier: ^3.5.13
         version: 3.5.47
@@ -77,6 +80,15 @@ importers:
         version: 6.4.6
 
   packages/diag-sdk: {}
+
+  packages/tool-health:
+    dependencies:
+      '@diag/sdk':
+        specifier: workspace:*
+        version: link:../diag-sdk
+      vue:
+        specifier: ^3.5.0
+        version: 3.5.47
 
 packages:
 

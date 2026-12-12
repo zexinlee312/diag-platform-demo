@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@diag/sdk": "workspace:*",
+    "@diag/tool-health": "workspace:*",
     "vue": "^3.5.13",
     "wujie-vue3": "^1.0.22"
   },

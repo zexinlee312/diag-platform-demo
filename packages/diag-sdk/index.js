@@ -1,9 +1,10 @@
 /**
  * 统一诊断工具接入 SDK
- * 自动兼容三种运行模式：
+ * 自动兼容四种运行模式：
  * 1. wujie 微前端子应用模式
  * 2. iframe 嵌套模式（跨服务 / 第三方工具）
- * 3. standalone 独立运行模式（方便子团队脱离基座单独本地开发）
+ * 3. monorepo 基座源码直引模式（无需独立部署服务）
+ * 4. standalone 独立运行模式（方便子团队脱离基座单独本地开发）
  */
 
 export const MSG_TYPE = {
@@ -22,12 +23,66 @@ const DEFAULT_MOCK_CONTEXT = {
   operator: 'admin (standalone)',
 };
 
+const BRIDGE_KEY = '__DIAG_MONOREPO_BRIDGE__';
+
+/**
+ * 供应用中心基座初始化 Monorepo 内部子包的通信桥接器
+ */
+export function initMonorepoBridge({ getContext, onNavigate, onNotify, onOpenModal }) {
+  const ctxListeners = new Set();
+  const navListeners = new Map();
+  const pendingNavParams = new Map();
+
+  const bridge = {
+    getContext,
+    subscribeContext(cb) {
+      ctxListeners.add(cb);
+      return () => ctxListeners.delete(cb);
+    },
+    subscribeNavParams(toolId, cb) {
+      if (!navListeners.has(toolId)) navListeners.set(toolId, new Set());
+      navListeners.get(toolId).add(cb);
+      if (pendingNavParams.has(toolId)) {
+        cb(pendingNavParams.get(toolId));
+      }
+      return () => navListeners.get(toolId)?.delete(cb);
+    },
+    getNavParams(toolId) {
+      return pendingNavParams.get(toolId) || {};
+    },
+    emitNavigate(toolId, params) {
+      onNavigate?.(toolId, params);
+    },
+    emitNotify(payload) {
+      onNotify?.(payload);
+    },
+    emitOpenModal(payload) {
+      onOpenModal?.(payload);
+    },
+    syncContext(nextCtx) {
+      ctxListeners.forEach((cb) => cb({ ...nextCtx }));
+    },
+    pushNavParams(toolId, params) {
+      pendingNavParams.set(toolId, { ...(params || {}) });
+      navListeners.get(toolId)?.forEach((cb) => cb({ ...(params || {}) }));
+    },
+  };
+
+  if (typeof window !== 'undefined') {
+    window[BRIDGE_KEY] = bridge;
+  }
+  return bridge;
+}
+
 export function detectRuntimeMode() {
   if (typeof window !== 'undefined' && window.__POWERED_BY_WUJIE__) {
     return 'wujie';
   }
   if (typeof window !== 'undefined' && window.parent !== window) {
     return 'iframe';
+  }
+  if (typeof window !== 'undefined' && window[BRIDGE_KEY]) {
+    return 'monorepo';
   }
   return 'standalone';
 }
@@ -88,6 +143,18 @@ export function createToolClient(toolId) {
     window.addEventListener('message', onMessage);
     // 主动向父窗口请求最新上下文
     window.parent.postMessage({ type: MSG_TYPE.REQUEST_CONTEXT, toolId }, '*');
+  } else if (mode === 'monorepo') {
+    const bridge = window[BRIDGE_KEY];
+    currentContext = { ...bridge.getContext() };
+    currentNavParams = { ...currentNavParams, ...bridge.getNavParams(toolId) };
+    bridge.subscribeContext((ctx) => {
+      currentContext = { ...ctx };
+      contextListeners.forEach((cb) => cb(currentContext));
+    });
+    bridge.subscribeNavParams(toolId, (params) => {
+      currentNavParams = { ...(params || {}) };
+      navParamsListeners.forEach((cb) => cb(currentNavParams));
+    });
   }
 
   return {
@@ -119,6 +186,8 @@ export function createToolClient(toolId) {
           { type: MSG_TYPE.NAVIGATE_TOOL, payload: { toolId: targetToolId, params } },
           '*'
         );
+      } else if (mode === 'monorepo') {
+        window[BRIDGE_KEY]?.emitNavigate(targetToolId, params);
       } else {
         alert(`[Standalone 模拟] 联动跳转到工具 "${targetToolId}"，参数：${JSON.stringify(params)}`);
       }
@@ -132,11 +201,13 @@ export function createToolClient(toolId) {
           { type: MSG_TYPE.GLOBAL_NOTIFY, payload: { toolId, level, message } },
           '*'
         );
+      } else if (mode === 'monorepo') {
+        window[BRIDGE_KEY]?.emitNotify({ toolId, level, message });
       } else {
         console.log(`[Standalone Notify][${level}]`, message);
       }
     },
-    /** 请求应用中心弹出全局弹窗（解决 iframe 弹窗无法覆盖左侧菜单的问题） */
+    /** 请求应用中心弹出全局弹窗 */
     openGlobalModal(title, content, meta = {}) {
       if (mode === 'wujie') {
         window.$wujie?.bus?.$emit(MSG_TYPE.OPEN_GLOBAL_MODAL, { toolId, title, content, meta });
@@ -145,6 +216,8 @@ export function createToolClient(toolId) {
           { type: MSG_TYPE.OPEN_GLOBAL_MODAL, payload: { toolId, title, content, meta } },
           '*'
         );
+      } else if (mode === 'monorepo') {
+        window[BRIDGE_KEY]?.emitOpenModal({ toolId, title, content, meta });
       } else {
         alert(`[Standalone Modal] ${title}\n\n${content}`);
       }
