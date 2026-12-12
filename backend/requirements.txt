@@ -1,0 +1,4 @@
+# 本地开发环境统一依赖（在 backend/.venv 下执行 pip install -r requirements.txt）
+-e ./libs/diag_common
+uvicorn[standard]>=0.32.0
+alembic>=1.14.0

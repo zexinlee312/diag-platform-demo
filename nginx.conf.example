@@ -2,26 +2,49 @@ server {
     listen 80;
     server_name diag.example.com;
 
-    # 1. 统一应用中心（Vue 3 基座）
+    # ================= 前端聚合路由 =================
+    # 1. 统一应用中心（Vue 3 TSX + Element Plus + M3 基座）
     location / {
-        proxy_pass http://portal-service:80;
+        proxy_pass http://portal-frontend:80;
         try_files $uri $uri/ /index.html;
     }
 
     # 2. 自研日志诊断工具（Vue 3，Wujie 微前端接入）
     location /micro/tool-log/ {
-        proxy_pass http://tool-log-service:80/micro/tool-log/;
+        proxy_pass http://tool-log-frontend:80/micro/tool-log/;
         add_header Access-Control-Allow-Origin *;
     }
 
     # 3. 自研链路与指标诊断工具（React 18，Wujie 微前端接入）
     location /micro/tool-metrics/ {
-        proxy_pass http://tool-metrics-service:80/micro/tool-metrics/;
+        proxy_pass http://tool-metrics-frontend:80/micro/tool-metrics/;
         add_header Access-Control-Allow-Origin *;
     }
 
     # 4. 独立 / 第三方 Web 终端（原生 JS，iframe 接入）
     location /embed/tool-terminal/ {
-        proxy_pass http://tool-terminal-service:80/embed/tool-terminal/;
+        proxy_pass http://tool-terminal-frontend:80/embed/tool-terminal/;
+    }
+
+    # ================= 后端微服务网关路由 =================
+    location /api/portal/ {
+        proxy_pass http://portal-service:8001/api/portal/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Request-ID $request_id;
+    }
+
+    location /api/workspace/ {
+        proxy_pass http://workspace-service:8002/api/workspace/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Request-ID $request_id;
+    }
+
+    location /api/knowledge/ {
+        proxy_pass http://knowledge-service:8003/api/knowledge/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Request-ID $request_id;
     }
 }
