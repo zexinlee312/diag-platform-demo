@@ -1,0 +1,21 @@
+.pfdt-portal-micro-container,
+.pfdt-portal-iframe-container {
+  width: 100%;
+  height: 100%;
+  flex: 1;
+}
+
+.pfdt-portal-tool-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+.pfdt-portal-fallback-card {
+  margin: $spacing-2xl;
+  padding: $spacing-2xl;
+  border-radius: $radius-md;
+  background-color: $color-warning-container;
+  color: $color-on-warning-container;
+}

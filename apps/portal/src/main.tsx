@@ -7,7 +7,7 @@ import '@fontsource/roboto/500.css';
 import '@fontsource/roboto/700.css';
 import '@/assets/style/global.scss';
 import WujieVue from 'wujie-vue3';
-import App from './App.vue';
+import App from './App';
 
 const app = createApp(App);
 app.use(ElementPlus, { locale: zhCn });

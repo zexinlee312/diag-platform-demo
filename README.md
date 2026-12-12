@@ -1,16 +1,20 @@
 # 统一诊断应用中心架构 Demo (`diag-platform-demo` · `main` 分支)
 
-采用 **Vue 3 + Element Plus + Material Design 3 (M3)** 规范打造，演示 **数据驱动可折叠菜单 + 三层分级混合接入架构**：
+主应用（`apps/portal`）采用 **Vue 3 + TSX 语法糖 + TypeScript + Element Plus + Material Design 3** 架构规范重构，演示 **数据驱动可折叠菜单 + 三层分级混合接入架构**：
 
-1. **Material 3 + Element Plus 设计系统 (`apps/portal/src/assets/style/`)**
-   * 完整对齐 `--md-sys-*` / `--m3-*` Tokens（亮色 `#0b57d0` / 暗色 `#a8c7fa`、Tonal Surface 层级、Shape 圆角规范、Roboto 字体、Motion 缓动）并桥接 Element Plus CSS 变量。
-   * **双态侧边栏 (`SideNav`)**：展开态 `240px` Navigation Drawer（圆角胶囊 + 平滑折叠组）与收起态 `80px` M3 Navigation Rail（图标在上、短标签在下 + 右侧悬浮 `FloatingSubMenu`）无缝交叉过渡。
-   * **顶栏 (`TopBar`) & 面包屑 (`PageBreadcrumb`)**：集成全局诊断上下文选择、M3 胶囊明暗主题切换开关、用户下拉菜单与基于菜单树自动推导的面包屑。
-2. **数据驱动菜单引擎 (`apps/portal/src/menu/`)**
-   * 由模拟后端接口 `fetchPortalMenus()` 下发菜单树（`icon`、`title`、`shortTitle`、`action`、`runtime`）。
-   * 支持 **4 种交互行为**：`open_tab`、`open_drawer`（Element Plus Drawer）、`external_link`（变量插值外链）、`dispatch_command`（`ElMessageBox` 二次确认指令）。
-   * 内置 **菜单配置调试器**，支持在线切换工具接入模式并无刷新热更新菜单。
-3. **三层分级应用运行时**
+1. **工程结构与组件化规范 (`apps/portal`)**
+   * **TSX + TypeScript**：全量使用 `.tsx` / `.ts` 开发（`@vitejs/plugin-vue-jsx` + `tsc -b` 强类型校验）。
+   * **样式严格前缀隔离**：所有自定义样式统一采用 `.pfdt-portal-*` 前缀（如 `.pfdt-portal-layout-root`、`.pfdt-portal-sidebar`、`.pfdt-portal-topbar`），杜绝与微前端子应用或第三方组件库样式冲突。
+   * **高内聚组件拆分**：
+     * `layouts/MainLayout`：主框架布局容器
+     * `layouts/components/SideNav`：`BrandHeader` + 递归 `MenuTreeNode` + 收起态悬浮 `FloatingSubMenu`
+     * `layouts/components/TopBar`：`ContextFilters` + `ThemeSwitch` + 全局操作与用户菜单
+     * `layouts/components/PageBreadcrumb` & `WorkspaceTabs`：动态面包屑与 M3 胶囊页签
+     * `pages/overview` & `pages/workspace`：概览仪表盘与三层运行时视图调度 (`ToolViewport`)
+     * `components/business`：`ToolDrawer`（右侧抽屉）、`GlobalModal`（全局弹窗）、`MenuConfigDebugger`（配置调试器）
+     * `stores/` & `api/` & `models/`：数据驱动菜单 API、状态管理与跨工具通信桥接
+
+2. **三层分级应用运行时**
    * **Monorepo 源码包 (`monorepo`)**：`packages/tool-health`（异步懒加载 + `<KeepAlive>` 保活）
    * **Wujie 微前端 (`wujie`)**：`apps/tool-log`（Vue 3 独立服务）+ `apps/tool-metrics`（React 18 异构独立服务）
    * **iframe 零改造接入 (`iframe`)**：`apps/tool-terminal`（原生 JS 独立服务，默认右侧抽屉加载）

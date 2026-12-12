@@ -1,0 +1,15 @@
+.pfdt-portal-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.pfdt-portal-drawer-title {
+  @include text-title-md;
+  color: $color-on-surface;
+}
+
+.pfdt-portal-drawer-content {
+  width: 100%;
+  height: calc(100vh - 90px);
+}

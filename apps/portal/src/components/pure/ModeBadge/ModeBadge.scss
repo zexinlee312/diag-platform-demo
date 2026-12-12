@@ -1,0 +1,38 @@
+.pfdt-portal-mode-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: $radius-full;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+
+  &--monorepo {
+    background-color: $color-secondary-container;
+    color: $color-on-secondary-container;
+  }
+
+  &--wujie {
+    background-color: $color-success-container;
+    color: $color-on-success-container;
+  }
+
+  &--iframe {
+    background-color: $color-warning-container;
+    color: $color-on-warning-container;
+  }
+
+  &--builtin {
+    background-color: $color-surface-container-high;
+    color: $color-on-surface-variant;
+  }
+
+  &--external {
+    background-color: $color-primary-container;
+    color: $color-on-primary-container;
+  }
+
+  &--command {
+    background-color: $color-surface-container-high;
+    color: $color-on-surface-variant;
+  }
+}

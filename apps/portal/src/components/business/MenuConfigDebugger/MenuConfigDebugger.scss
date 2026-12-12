@@ -1,0 +1,25 @@
+.pfdt-portal-preset-row {
+  display: flex;
+  gap: $spacing-sm;
+  flex-wrap: wrap;
+  margin-bottom: $spacing-md;
+}
+
+.pfdt-portal-json-textarea {
+  textarea {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+}
+
+.pfdt-portal-json-error {
+  margin-top: $spacing-sm;
+  @include text-body-sm;
+  color: $color-error;
+}
+
+.pfdt-portal-debugger-actions {
+  display: flex;
+  gap: $spacing-sm;
+}

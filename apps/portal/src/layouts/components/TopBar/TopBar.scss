@@ -1,0 +1,109 @@
+.pfdt-portal-topbar {
+  height: $topbar-height;
+  flex-shrink: 0;
+  background-color: $color-background;
+  border-bottom: 1px solid $color-outline-variant;
+  padding: $spacing-sm $spacing-2xl;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-lg;
+}
+
+.pfdt-portal-context-bar {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  flex-wrap: wrap;
+}
+
+.pfdt-portal-ctx-field {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.pfdt-portal-ctx-label {
+  @include text-label-md;
+  color: $color-on-surface-variant;
+}
+
+.pfdt-portal-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  flex-shrink: 0;
+}
+
+.pfdt-portal-icon-btn {
+  @include flex-center;
+  @include focus-ring;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: $radius-full;
+  background: transparent;
+  color: $color-on-surface-variant;
+  cursor: pointer;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container;
+    color: $color-on-surface;
+  }
+}
+
+.pfdt-portal-theme-switch {
+  @include focus-ring;
+  margin: 0 $spacing-xs;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  padding: $spacing-xs;
+  border: none;
+  border-radius: $radius-full;
+  background-color: $color-primary;
+  cursor: pointer;
+  transition: background-color $motion-duration-base $motion-easing-standard;
+}
+
+.pfdt-portal-theme-thumb {
+  @include flex-center;
+  width: 16px;
+  height: 16px;
+  border-radius: $radius-full;
+  background-color: $color-on-primary;
+  color: $color-primary;
+  transform: translateX(20px);
+  transition: transform $motion-duration-base $motion-easing-standard;
+
+  &--dark {
+    transform: translateX(0);
+  }
+}
+
+.pfdt-portal-avatar-btn {
+  @include flex-center;
+  @include focus-ring;
+  margin-left: $spacing-xs;
+  width: 36px;
+  height: 36px;
+  border-radius: $radius-full;
+  background-color: $color-primary-container;
+  color: $color-on-primary-container;
+  border: 1px solid $color-outline;
+  cursor: pointer;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard,
+    border-color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-primary;
+    color: $color-on-primary;
+    border-color: $color-primary;
+  }
+}

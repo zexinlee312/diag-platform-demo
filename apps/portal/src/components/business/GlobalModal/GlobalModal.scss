@@ -1,0 +1,22 @@
+.pfdt-portal-modal-pre {
+  white-space: pre-wrap;
+  background-color: $color-surface-container;
+  color: $color-on-surface;
+  padding: $spacing-md;
+  border-radius: $radius-sm;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.pfdt-portal-dialog-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.pfdt-portal-dialog-source {
+  @include text-body-sm;
+  color: $color-on-surface-variant;
+}

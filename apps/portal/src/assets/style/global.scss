@@ -31,23 +31,27 @@ button {
   font-family: inherit;
 }
 
-// Element Plus M3 风格全局微调（Tonal Surface、Shape Tokens）
-.el-dialog {
-  border-radius: var(--md-sys-shape-corner-extra-large) !important;
-  background-color: var(--md-sys-color-background) !important;
+// Element Plus M3 风格隔离样式（统一挂在 .pfdt-portal-* 项目前缀下）
+.pfdt-portal-dialog.el-dialog {
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-background);
   border: 1px solid var(--md-sys-color-outline-variant);
 }
 
-.el-drawer {
-  background-color: var(--md-sys-color-background) !important;
+.pfdt-portal-drawer.el-drawer {
+  background-color: var(--md-sys-color-background);
   border-left: 1px solid var(--md-sys-color-outline-variant);
 }
 
-.el-dropdown-menu {
+.pfdt-portal-dropdown-popper {
   border-radius: var(--md-sys-shape-corner-medium) !important;
-  padding: 6px !important;
   border: 1px solid var(--md-sys-color-outline-variant) !important;
   box-shadow: var(--m3-shadow-card) !important;
+
+  .el-dropdown-menu {
+    padding: 6px;
+    border-radius: var(--md-sys-shape-corner-medium);
+  }
 
   .el-dropdown-menu__item {
     border-radius: var(--md-sys-shape-corner-small);
@@ -55,19 +59,12 @@ button {
   }
 }
 
-.el-button--primary {
-  border-radius: var(--md-sys-shape-corner-full);
-  --el-button-bg-color: var(--md-sys-color-primary);
-  --el-button-border-color: var(--md-sys-color-primary);
-  --el-button-text-color: var(--md-sys-color-on-primary);
-}
-
-.el-button--default {
+.pfdt-portal-btn.el-button {
   border-radius: var(--md-sys-shape-corner-full);
 }
 
-.el-select__wrapper {
-  border-radius: var(--md-sys-shape-corner-small) !important;
+.pfdt-portal-select .el-select__wrapper {
+  border-radius: var(--md-sys-shape-corner-small);
 }
 
 @media (prefers-reduced-motion: reduce) {

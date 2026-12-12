@@ -1,0 +1,67 @@
+.pfdt-portal-tab-strip {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.pfdt-portal-tab-pill {
+  @include focus-ring;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px $spacing-md;
+  border-radius: $radius-full;
+  background-color: $color-surface-container;
+  border: 1px solid $color-outline-variant;
+  color: $color-on-surface-variant;
+  @include text-label-md;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard,
+    border-color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container-high;
+    color: $color-on-surface;
+  }
+
+  &--active {
+    background-color: $color-primary-container;
+    border-color: $color-primary-container;
+    color: $color-on-primary-container;
+
+    &:hover {
+      background-color: $color-primary-container;
+      color: $color-on-primary-container;
+    }
+  }
+}
+
+.pfdt-portal-tab-pill-title {
+  white-space: nowrap;
+}
+
+.pfdt-portal-tab-pill-mode {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+.pfdt-portal-tab-pill-close {
+  @include flex-center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: $radius-full;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+
+  &:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+  }
+}

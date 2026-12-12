@@ -1,0 +1,561 @@
+.pfdt-portal-sidebar {
+  position: relative;
+  z-index: 100;
+  width: $sidebar-width;
+  flex-shrink: 0;
+  height: 100vh;
+  background-color: $color-surface;
+  border-right: 1px solid $color-outline-variant;
+  display: flex;
+  flex-direction: column;
+  padding: $spacing-lg 0;
+  transition: width $motion-duration-standard $motion-easing-standard;
+
+  &--collapsed {
+    width: $sidebar-collapsed-width;
+  }
+}
+
+.pfdt-portal-sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xl;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+// 品牌头：Logo 尺寸与左偏移恒定 (80 - 36) / 2 = 22px
+.pfdt-portal-brand-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding-left: 22px;
+  padding-right: $spacing-md;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pfdt-portal-brand-logo {
+  @include flex-center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: $radius-sm;
+  background-color: $color-primary;
+  color: $color-on-primary;
+  @include text-label-lg;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.pfdt-portal-brand-name-wrap {
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  transform: translateX(0);
+  transition:
+    opacity $motion-duration-base $motion-easing-decelerate 80ms,
+    transform $motion-duration-base $motion-easing-decelerate 80ms;
+
+  .pfdt-portal-sidebar--collapsed & {
+    opacity: 0;
+    transform: translateX(-8px);
+    pointer-events: none;
+    transition:
+      opacity $motion-duration-exit $motion-easing-accelerate 0ms,
+      transform $motion-duration-exit $motion-easing-accelerate 0ms;
+  }
+}
+
+.pfdt-portal-brand-name {
+  @include text-title-md;
+  color: $color-on-surface;
+  line-height: 20px;
+}
+
+.pfdt-portal-brand-version {
+  @include text-label-sm;
+  color: $color-on-surface-variant;
+  line-height: 14px;
+}
+
+// 停靠在右边缘的展开/收起按钮（Hover 侧边栏显现）
+.pfdt-portal-collapse-btn {
+  @include flex-center;
+  @include focus-ring;
+  position: absolute;
+  right: -14px;
+  top: 20px;
+  z-index: 20;
+  width: 28px;
+  height: 28px;
+  border-radius: $radius-full;
+  background-color: $color-background;
+  border: 1px solid $color-outline;
+  color: $color-on-surface-variant;
+  box-shadow: $shadow-card;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.92);
+  transition:
+    opacity $motion-duration-base $motion-easing-standard,
+    transform $motion-duration-base $motion-easing-standard,
+    background-color $motion-duration-fast $motion-easing-standard,
+    border-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard;
+
+  .pfdt-portal-sidebar:hover &,
+  &:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+  }
+
+  &:hover {
+    background-color: $color-primary-container;
+    border-color: $color-primary;
+    color: $color-primary;
+  }
+}
+
+.pfdt-portal-collapse-icon {
+  transition: transform $motion-duration-standard $motion-easing-standard;
+
+  &--flipped {
+    transform: rotate(180deg);
+  }
+}
+
+// 双层导航舞台
+.pfdt-portal-nav-stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+
+.pfdt-portal-drawer-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+  transition:
+    opacity $motion-duration-base $motion-easing-decelerate 80ms,
+    transform $motion-duration-base $motion-easing-decelerate 80ms,
+    visibility 0ms linear 0ms;
+
+  &--hidden {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateX(-8px);
+    transition:
+      opacity $motion-duration-exit $motion-easing-accelerate 0ms,
+      transform $motion-duration-exit $motion-easing-accelerate 0ms,
+      visibility 0ms linear $motion-duration-exit;
+  }
+}
+
+.pfdt-portal-nav-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  width: $sidebar-width;
+  padding: 0 $spacing-md;
+}
+
+.pfdt-portal-drawer-footer {
+  width: $sidebar-width;
+  padding: $spacing-md $spacing-md 0;
+  border-top: 1px solid $color-outline-variant;
+  flex-shrink: 0;
+}
+
+.pfdt-portal-config-btn {
+  @include focus-ring;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-full;
+  border: 1px dashed $color-outline;
+  background-color: $color-background;
+  color: $color-on-surface-variant;
+  @include text-label-md;
+  cursor: pointer;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    border-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-primary-container;
+    border-color: $color-primary;
+    color: $color-on-primary-container;
+  }
+}
+
+// 递归菜单树样式
+.pfdt-portal-nav-link {
+  @include focus-ring;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-full;
+  @include text-label-lg;
+  color: $color-on-surface-variant;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container;
+    color: $color-on-surface;
+  }
+
+  &--sub {
+    padding: 6px $spacing-md;
+
+    &:hover {
+      background-color: $color-background;
+    }
+  }
+
+  &--active {
+    background-color: $color-primary-container;
+    color: $color-on-primary-container;
+
+    &:hover {
+      background-color: $color-primary-container;
+      color: $color-on-primary-container;
+    }
+  }
+}
+
+.pfdt-portal-nav-link-left {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-width: 0;
+}
+
+.pfdt-portal-nav-icon {
+  flex-shrink: 0;
+}
+
+.pfdt-portal-nav-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pfdt-portal-group-card {
+  border-radius: $radius-sm;
+  border: 1px solid transparent;
+  background-color: transparent;
+  display: flex;
+  flex-direction: column;
+  transition:
+    background-color $motion-duration-base $motion-easing-standard,
+    border-color $motion-duration-base $motion-easing-standard;
+
+  &--expanded {
+    background-color: $color-surface-container;
+    border-color: $color-outline-variant;
+  }
+
+  &--nested.pfdt-portal-group-card--expanded {
+    background-color: $color-background;
+  }
+}
+
+.pfdt-portal-group-trigger {
+  @include flex-between;
+  @include focus-ring;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: calc($spacing-sm - 1px) calc($spacing-md - 1px);
+  border-radius: $radius-full;
+  @include text-label-lg;
+  color: $color-on-surface-variant;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container;
+    color: $color-on-surface;
+  }
+
+  &--active {
+    color: $color-primary;
+
+    &:hover {
+      color: $color-primary;
+    }
+  }
+}
+
+.pfdt-portal-group-trigger-left {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-width: 0;
+}
+
+.pfdt-portal-expand-chevron {
+  flex-shrink: 0;
+  transition: transform $motion-duration-base $motion-easing-standard;
+
+  &--open {
+    transform: rotate(180deg);
+  }
+}
+
+.pfdt-portal-sub-nav-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows $motion-duration-base $motion-easing-standard,
+    opacity $motion-duration-base $motion-easing-standard;
+
+  &--open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+
+.pfdt-portal-sub-nav-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.pfdt-portal-sub-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding: $spacing-xs $spacing-sm $spacing-sm $spacing-lg;
+}
+
+// 收起态 Navigation Rail & FloatingSubMenu
+.pfdt-portal-rail-layer {
+  position: relative;
+  width: $sidebar-collapsed-width;
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+  transition:
+    opacity $motion-duration-base $motion-easing-decelerate 100ms,
+    transform $motion-duration-base $motion-easing-decelerate 100ms,
+    visibility 0ms linear 0ms;
+
+  &--hidden {
+    position: absolute;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateX(-6px);
+    transition:
+      opacity $motion-duration-exit $motion-easing-accelerate 0ms,
+      transform $motion-duration-exit $motion-easing-accelerate 0ms,
+      visibility 0ms linear $motion-duration-exit;
+  }
+}
+
+.pfdt-portal-rail-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-xs;
+  width: $sidebar-collapsed-width;
+  padding: 0 $spacing-sm;
+}
+
+.pfdt-portal-rail-group {
+  position: relative;
+  width: 100%;
+}
+
+.pfdt-portal-rail-item {
+  @include focus-ring;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 0;
+  border: none;
+  border-radius: $radius-sm;
+  background: transparent;
+  color: $color-on-surface-variant;
+  cursor: pointer;
+  transition: color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    color: $color-on-surface;
+
+    .pfdt-portal-rail-indicator {
+      background-color: $color-surface-container-high;
+    }
+  }
+
+  &--active {
+    color: $color-on-primary-container;
+
+    .pfdt-portal-rail-indicator {
+      background-color: $color-primary-container;
+    }
+
+    &:hover .pfdt-portal-rail-indicator {
+      background-color: $color-primary-container;
+    }
+  }
+
+  &--config {
+    margin-top: $spacing-sm;
+  }
+}
+
+.pfdt-portal-rail-indicator {
+  @include flex-center;
+  width: 56px;
+  height: 32px;
+  border-radius: $radius-full;
+  transition: background-color $motion-duration-fast $motion-easing-standard;
+}
+
+.pfdt-portal-rail-label {
+  @include text-label-md;
+  white-space: nowrap;
+}
+
+.pfdt-portal-popover-bridge {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  padding-left: $spacing-lg;
+  z-index: 120;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-6px);
+  transition:
+    opacity $motion-duration-base $motion-easing-standard,
+    transform $motion-duration-base $motion-easing-standard;
+
+  &--open {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+  }
+}
+
+.pfdt-portal-popover-card {
+  min-width: 228px;
+  background-color: $color-background;
+  border: 1px solid $color-outline-variant;
+  border-radius: $radius-md;
+  box-shadow: $shadow-card;
+  padding: $spacing-xs;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pfdt-portal-popover-header {
+  padding: $spacing-sm $spacing-md;
+  border-bottom: 1px solid $color-outline-variant;
+  @include text-label-lg;
+  font-weight: 600;
+  color: $color-on-surface;
+  margin-bottom: 2px;
+}
+
+.pfdt-portal-popover-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pfdt-portal-popover-sub-header {
+  padding: 6px $spacing-md 2px;
+  @include text-label-sm;
+  color: $color-on-surface-variant;
+  opacity: 0.85;
+}
+
+.pfdt-portal-popover-link {
+  @include focus-ring;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 7px $spacing-md;
+  border-radius: $radius-full;
+  @include text-label-lg;
+  color: $color-on-surface-variant;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container;
+    color: $color-on-surface;
+  }
+
+  &--active {
+    background-color: $color-primary-container;
+    color: $color-on-primary-container;
+
+    &:hover {
+      background-color: $color-primary-container;
+      color: $color-on-primary-container;
+    }
+  }
+}
+
+.pfdt-portal-popover-link-left {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.pfdt-portal-popover-link-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

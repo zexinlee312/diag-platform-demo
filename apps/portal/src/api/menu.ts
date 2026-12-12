@@ -1,14 +1,10 @@
+import type { BreadcrumbItem, MenuNode, MenuPayload } from '@/models/menu';
+
 /**
  * 模拟后端配置中心返回的「数据驱动菜单」Schema
- * 结合 Material 3 Navigation Drawer + Navigation Rail 规范：
- * - shortTitle：收起态（80px Rail）下图标正下方的短标签
- * - type: 'group' | 'item'，支持多级可折叠嵌套树
- * - icon：支持图标名或远程图片/SVG URL
- * - action：4 种交互行为 (open_tab | open_drawer | external_link | dispatch_command)
- * - runtime：4 种运行模式 (builtin | monorepo | wujie | iframe)
  */
-export const DEFAULT_MOCK_MENU_PAYLOAD = {
-  version: '20261212.2',
+export const DEFAULT_MOCK_MENU_PAYLOAD: MenuPayload = {
+  version: '20261212.3',
   menus: [
     {
       id: 'overview',
@@ -163,16 +159,16 @@ export const DEFAULT_MOCK_MENU_PAYLOAD = {
   ],
 };
 
-let activeMenuPayload = structuredClone(DEFAULT_MOCK_MENU_PAYLOAD);
+let activeMenuPayload: MenuPayload = structuredClone(DEFAULT_MOCK_MENU_PAYLOAD);
 
 /** 模拟 GET /api/portal/menus */
-export async function fetchPortalMenus() {
-  await new Promise((r) => setTimeout(r, 60));
+export async function fetchPortalMenus(): Promise<MenuPayload> {
+  await new Promise((resolve) => setTimeout(resolve, 60));
   return structuredClone(activeMenuPayload);
 }
 
 /** 模拟后台配置更新 */
-export function updateMockMenus(nextMenus) {
+export function updateMockMenus(nextMenus: MenuNode[]): MenuPayload {
   activeMenuPayload = {
     version: `mock-${Date.now()}`,
     menus: structuredClone(nextMenus),
@@ -180,22 +176,25 @@ export function updateMockMenus(nextMenus) {
   return structuredClone(activeMenuPayload);
 }
 
-export function resetMockMenus() {
+export function resetMockMenus(): MenuPayload {
   activeMenuPayload = structuredClone(DEFAULT_MOCK_MENU_PAYLOAD);
   return structuredClone(activeMenuPayload);
 }
 
 /** 过滤不可见节点、按 order 递归排序，并生成 O(1) 平铺索引 */
-export function normalizeAndIndexMenus(nodes = []) {
-  const index = new Map();
+export function normalizeAndIndexMenus(nodes: MenuNode[] = []): {
+  tree: MenuNode[];
+  index: Map<string, MenuNode>;
+} {
+  const index = new Map<string, MenuNode>();
 
-  function walk(list) {
+  function walk(list: MenuNode[]): MenuNode[] {
     return list
       .filter((n) => n && n.visible !== false)
       .slice()
       .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
       .map((node) => {
-        const copy = { ...node };
+        const copy: MenuNode = { ...node };
         if (copy.type === 'group' && Array.isArray(copy.children)) {
           copy.children = walk(copy.children);
         }
@@ -211,10 +210,10 @@ export function normalizeAndIndexMenus(nodes = []) {
 }
 
 /** 从菜单树递归推导面包屑层级 */
-export function getBreadcrumbsById(tree = [], targetId) {
+export function getBreadcrumbsById(tree: MenuNode[] = [], targetId: string): BreadcrumbItem[] {
   if (!targetId) return [];
 
-  function findPath(nodes, trail) {
+  function findPath(nodes: MenuNode[], trail: BreadcrumbItem[]): BreadcrumbItem[] | null {
     for (const node of nodes) {
       const nextTrail = [...trail, { id: node.id, title: node.title }];
       if (node.id === targetId) return nextTrail;
@@ -230,7 +229,7 @@ export function getBreadcrumbsById(tree = [], targetId) {
 }
 
 /** 判断分组下是否有任意后代节点处于激活状态 */
-export function hasActiveDescendant(groupNode, activeIds) {
+export function hasActiveDescendant(groupNode: MenuNode, activeIds: string[]): boolean {
   if (!groupNode?.children?.length) return false;
   return groupNode.children.some((child) => {
     if (activeIds.includes(child.id)) return true;
@@ -240,16 +239,16 @@ export function hasActiveDescendant(groupNode, activeIds) {
 }
 
 /** 安全替换 URL 中的上下文模板变量 {{cluster}} / {{node}} / {{timeRange}} */
-export function interpolateUrl(template, context = {}) {
+export function interpolateUrl(template: string, context: Record<string, string> = {}): string {
   if (!template) return '';
-  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
     const val = context[key];
     return val !== undefined && val !== null ? encodeURIComponent(String(val)) : '';
   });
 }
 
 /** 校验外链协议白名单 */
-export function isSafeHttpUrl(url) {
+export function isSafeHttpUrl(url: string): boolean {
   if (!url) return false;
   if (url.startsWith('/')) return true;
   try {
