@@ -1,62 +1,77 @@
 <template>
-  <div class="tree-node">
-    <!-- 可折叠菜单分组 -->
-    <template v-if="node.type === 'group'">
-      <button
-        class="group-header"
-        :style="{ paddingLeft: `${8 + depth * 12}px` }"
-        @click="toggleExpand(node.id)"
-      >
-        <span class="group-left">
-          <MenuIcon v-if="node.icon" :name="node.icon" class="group-icon" />
-          <span class="group-title">{{ node.title }}</span>
-        </span>
-        <span class="chevron" :class="{ expanded: isExpanded(node) }">▸</span>
-      </button>
-
-      <div v-show="isExpanded(node)" class="group-children">
-        <MenuTreeNode
-          v-for="child in node.children || []"
-          :key="child.id"
-          :node="child"
-          :depth="depth + 1"
-          :active-id="activeId"
-          :drawer-id="drawerId"
-          :expanded-map="expandedMap"
-          @toggle="$emit('toggle', $event)"
-          @select="$emit('select', $event)"
-        />
-      </div>
-    </template>
-
-    <!-- 叶子菜单项 -->
+  <!-- 展开态可折叠分组卡片（支持多级递归与 grid-template-rows 平滑过渡） -->
+  <div
+    v-if="node.type === 'group'"
+    class="group-card"
+    :class="{ 'group-card-expanded': expanded, 'group-card-nested': depth > 0 }"
+  >
     <button
-      v-else
-      class="menu-item"
-      :class="{
-        active: activeId === node.id || drawerId === node.id,
-      }"
-      :style="{ paddingLeft: `${10 + depth * 12}px` }"
-      @click="$emit('select', node)"
+      type="button"
+      :aria-expanded="expanded"
+      :tabindex="disabled ? -1 : 0"
+      class="group-trigger"
+      :class="{ 'group-trigger-active': groupActive }"
+      @click="$emit('toggle', node.id)"
     >
-      <div class="menu-item-row">
-        <span class="menu-item-left">
-          <MenuIcon :name="node.icon || 'box'" />
-          <span class="menu-name">{{ node.title }}</span>
-          <span v-if="node.badge" class="item-badge" :class="node.badge.tone || 'info'">
-            {{ node.badge.text }}
-          </span>
-        </span>
-        <span class="mode-badge" :class="badgeClass">{{ badgeText }}</span>
-      </div>
-      <div v-if="node.subtitle" class="menu-sub">{{ node.subtitle }}</div>
+      <span class="group-trigger-left">
+        <MenuIcon v-if="node.icon" :name="node.icon" :size="18" class="nav-icon" />
+        <span class="nav-text">{{ node.title }}</span>
+      </span>
+      <el-icon
+        :size="16"
+        class="expand-chevron"
+        :class="{ 'expand-chevron-open': expanded }"
+      >
+        <ArrowDown />
+      </el-icon>
     </button>
+
+    <div
+      class="sub-nav-collapse"
+      :class="{ 'sub-nav-collapse-open': expanded }"
+      :aria-hidden="disabled || !expanded"
+    >
+      <div class="sub-nav-inner">
+        <div class="sub-nav-list">
+          <MenuTreeNode
+            v-for="child in node.children || []"
+            :key="child.id"
+            :node="child"
+            :depth="depth + 1"
+            :active-ids="activeIds"
+            :expanded-map="expandedMap"
+            :disabled="disabled || !expanded"
+            @toggle="$emit('toggle', $event)"
+            @select="$emit('select', $event)"
+          />
+        </div>
+      </div>
+    </div>
   </div>
+
+  <!-- 叶子菜单项：M3 胶囊高亮 + 模式徽章 -->
+  <button
+    v-else
+    type="button"
+    :aria-current="isActive ? 'page' : undefined"
+    :tabindex="disabled ? -1 : 0"
+    class="nav-link"
+    :class="{ 'nav-link-active': isActive, 'nav-link-sub': depth > 0 }"
+    @click="$emit('select', node)"
+  >
+    <span class="nav-link-left">
+      <MenuIcon :name="node.icon || 'box'" :size="depth > 0 ? 16 : 18" class="nav-icon" />
+      <span class="nav-text">{{ node.title }}</span>
+    </span>
+    <span class="mode-badge" :class="badgeClass">{{ badgeText }}</span>
+  </button>
 </template>
 
 <script setup>
 import { computed } from 'vue';
+import { ArrowDown } from '@element-plus/icons-vue';
 import MenuIcon from './MenuIcon.vue';
+import { hasActiveDescendant } from './mockMenuApi';
 
 defineOptions({
   name: 'MenuTreeNode',
@@ -65,23 +80,22 @@ defineOptions({
 const props = defineProps({
   node: { type: Object, required: true },
   depth: { type: Number, default: 0 },
-  activeId: { type: String, default: '' },
-  drawerId: { type: String, default: '' },
+  activeIds: { type: Array, default: () => [] },
   expandedMap: { type: Object, required: true },
+  disabled: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['toggle', 'select']);
+defineEmits(['toggle', 'select']);
 
-function isExpanded(node) {
-  if (node.id in props.expandedMap) {
-    return props.expandedMap[node.id];
+const expanded = computed(() => {
+  if (props.node.id in props.expandedMap) {
+    return props.expandedMap[props.node.id];
   }
-  return node.defaultExpanded !== false;
-}
+  return props.node.defaultExpanded !== false;
+});
 
-function toggleExpand(id) {
-  emit('toggle', id);
-}
+const isActive = computed(() => props.activeIds.includes(props.node.id));
+const groupActive = computed(() => hasActiveDescendant(props.node, props.activeIds));
 
 const badgeClass = computed(() => {
   const mode = props.node.runtime?.mode;
@@ -105,147 +119,189 @@ const badgeText = computed(() => {
 });
 </script>
 
-<style scoped>
-.tree-node {
-  margin-bottom: 2px;
-}
-.group-header {
-  width: 100%;
+<style scoped lang="scss">
+.nav-link {
+  @include focus-ring;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 7px 10px;
-  background: transparent;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  width: 100%;
   border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  margin-top: 6px;
-}
-.group-header:hover {
-  color: #e2e8f0;
-  background: rgba(255, 255, 255, 0.04);
-}
-.group-left {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.group-icon {
-  opacity: 0.8;
-}
-.group-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chevron {
-  font-size: 11px;
-  transition: transform 0.15s ease;
-  opacity: 0.75;
-}
-.chevron.expanded {
-  transform: rotate(90deg);
-}
-.group-children {
-  margin-top: 2px;
-}
-.menu-item {
-  width: 100%;
-  text-align: left;
   background: transparent;
-  border: 1px solid transparent;
-  color: #cbd5e1;
-  padding: 8px 10px;
-  border-radius: 8px;
+  padding: $spacing-sm $spacing-md;
+  border-radius: $radius-full;
+  @include text-label-lg;
+  color: $color-on-surface-variant;
+  white-space: nowrap;
   cursor: pointer;
-  margin-bottom: 3px;
-  transition: background 0.15s;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container;
+    color: $color-on-surface;
+  }
 }
-.menu-item:hover {
-  background: #1e293b;
+
+.nav-link-sub {
+  padding: 6px $spacing-md;
+
+  &:hover {
+    background-color: $color-background;
+  }
 }
-.menu-item.active {
-  background: #1d4ed8;
-  color: #fff;
+
+.nav-link-active {
+  background-color: $color-primary-container;
+  color: $color-on-primary-container;
+
+  &:hover {
+    background-color: $color-primary-container;
+    color: $color-on-primary-container;
+  }
 }
-.menu-item-row {
+
+.nav-link-left {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 6px;
-}
-.menu-item-left {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+  gap: $spacing-md;
   min-width: 0;
 }
-.menu-name {
-  font-size: 13px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.item-badge {
-  font-size: 9px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-weight: 700;
+
+.nav-icon {
   flex-shrink: 0;
 }
-.item-badge.info {
-  background: #0284c7;
-  color: #e0f2fe;
+
+.nav-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.item-badge.warn {
-  background: #b45309;
-  color: #fef3c7;
+
+.group-card {
+  border-radius: $radius-sm;
+  border: 1px solid transparent;
+  background-color: transparent;
+  display: flex;
+  flex-direction: column;
+  transition:
+    background-color $motion-duration-base $motion-easing-standard,
+    border-color $motion-duration-base $motion-easing-standard;
 }
-.menu-sub {
-  font-size: 11px;
-  color: #94a3b8;
-  margin-top: 3px;
-  padding-left: 22px;
+
+.group-card-expanded {
+  background-color: $color-surface-container;
+  border-color: $color-outline-variant;
 }
-.menu-item.active .menu-sub {
-  color: #dbeafe;
+
+.group-card-nested.group-card-expanded {
+  background-color: $color-background;
 }
+
+.group-trigger {
+  @include flex-between;
+  @include focus-ring;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: calc($spacing-sm - 1px) calc($spacing-md - 1px);
+  border-radius: $radius-full;
+  @include text-label-lg;
+  color: $color-on-surface-variant;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container;
+    color: $color-on-surface;
+  }
+}
+
+.group-trigger-active {
+  color: $color-primary;
+
+  &:hover {
+    color: $color-primary;
+  }
+}
+
+.group-trigger-left {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  min-width: 0;
+}
+
+.expand-chevron {
+  flex-shrink: 0;
+  transition: transform $motion-duration-base $motion-easing-standard;
+}
+
+.expand-chevron-open {
+  transform: rotate(180deg);
+}
+
+.sub-nav-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows $motion-duration-base $motion-easing-standard,
+    opacity $motion-duration-base $motion-easing-standard;
+}
+
+.sub-nav-collapse-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.sub-nav-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.sub-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  padding: $spacing-xs $spacing-sm $spacing-sm $spacing-lg;
+}
+
 .mode-badge {
   font-size: 10px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: $radius-full;
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
-}
-.mode-badge.monorepo {
-  background: #581c87;
-  color: #e9d5ff;
-}
-.mode-badge.wujie {
-  background: #065f46;
-  color: #6ee7b7;
-}
-.mode-badge.iframe {
-  background: #92400e;
-  color: #fde68a;
-}
-.mode-badge.builtin {
-  background: #334155;
-  color: #e2e8f0;
-}
-.mode-badge.external {
-  background: #1e3a8a;
-  color: #bfdbfe;
-}
-.mode-badge.command {
-  background: #3f3f46;
-  color: #f4f4f5;
+
+  &.monorepo {
+    background-color: $color-secondary-container;
+    color: $color-on-secondary-container;
+  }
+  &.wujie {
+    background-color: $color-success-container;
+    color: $color-on-success-container;
+  }
+  &.iframe {
+    background-color: $color-warning-container;
+    color: $color-on-warning-container;
+  }
+  &.builtin {
+    background-color: $color-surface-container-high;
+    color: $color-on-surface-variant;
+  }
+  &.external {
+    background-color: $color-primary-container;
+    color: $color-on-primary-container;
+  }
+  &.command {
+    background-color: $color-surface-container-high;
+    color: $color-on-surface-variant;
+  }
 }
 </style>

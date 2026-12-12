@@ -1,316 +1,303 @@
 <template>
-  <div class="portal-shell" :class="{ dark: globalContext.theme === 'dark' }">
-    <!-- 左侧数据驱动可折叠菜单 -->
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-logo">D</div>
-        <div class="brand-meta">
-          <div class="brand-title">DiagHub</div>
-          <div class="brand-sub">数据驱动菜单 · v{{ menuVersion }}</div>
-        </div>
-      </div>
+  <div class="layout-root">
+    <!-- 参照参考工程 SideNav：支持 240px Drawer 与 80px M3 Navigation Rail 平滑切换 + 悬浮二级菜单 -->
+    <SideNav
+      :menu-tree="menuTree"
+      :menu-version="menuVersion"
+      :active-ids="activeMenuIds"
+      :expanded-map="expandedMap"
+      @toggle-group="toggleGroupExpand"
+      @select-menu="dispatchMenuAction"
+      @open-config="openMenuConfigDebugger"
+    />
 
-      <div class="menu-scroll">
-        <MenuTreeNode
-          v-for="node in menuTree"
-          :key="node.id"
-          :node="node"
-          :depth="0"
-          :active-id="activeToolId"
-          :drawer-id="drawerTool?.id || ''"
-          :expanded-map="expandedMap"
-          @toggle="toggleGroupExpand"
-          @select="dispatchMenuAction"
-        />
-      </div>
+    <div class="workspace-column">
+      <!-- 参照参考工程 TopBar：上下文筛选 + 刷新/配置/保活徽章 + M3 胶囊明暗切换 + 用户菜单 -->
+      <TopBar
+        :alive-count="openTabs.length"
+        :max-alive="MAX_ALIVE_TABS"
+        @reload-menus="reloadMenus"
+        @open-config="openMenuConfigDebugger"
+        @reset-menus="handleResetMenus"
+      />
 
-      <div class="sidebar-footer">
-        <button class="btn-register" @click="openMenuConfigDebugger">
-          ⚙ 菜单配置调试器 (Mock JSON)
-        </button>
-      </div>
-    </aside>
+      <main class="main-canvas">
+        <!-- 面包屑 + M3 胶囊页签切换栏 -->
+        <div class="canvas-header">
+          <PageBreadcrumb :menu-tree="menuTree" :active-id="activeToolId" />
 
-    <!-- 右侧主区域 -->
-    <div class="main-area">
-      <!-- 顶部全局诊断上下文栏 -->
-      <header class="topbar">
-        <div class="context-controls">
-          <label class="ctrl-item">
-            <span>集群</span>
-            <select v-model="globalContext.cluster">
-              <option value="prod-cn-east-01">prod-cn-east-01</option>
-              <option value="prod-us-west-02">prod-us-west-02</option>
-              <option value="staging-canary">staging-canary</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>目标节点</span>
-            <select v-model="globalContext.node">
-              <option value="node-k8s-worker-04">node-k8s-worker-04</option>
-              <option value="node-k8s-worker-09">node-k8s-worker-09</option>
-              <option value="node-redis-master-01">node-redis-master-01</option>
-            </select>
-          </label>
-          <label class="ctrl-item">
-            <span>时间窗</span>
-            <select v-model="globalContext.timeRange">
-              <option value="15m">最近 15 分钟</option>
-              <option value="1h">最近 1 小时</option>
-              <option value="6h">最近 6 小时</option>
-            </select>
-          </label>
+          <div class="tab-strip" role="tablist" aria-label="已打开诊断工具页签">
+            <div
+              v-for="tab in openTabs"
+              :key="tab.id"
+              role="tab"
+              :aria-selected="activeToolId === tab.id"
+              class="tab-pill"
+              :class="{ 'tab-pill-active': activeToolId === tab.id }"
+              @click="activeToolId = tab.id"
+            >
+              <span class="tab-pill-title">{{ tab.title }}</span>
+              <span class="tab-pill-mode">{{ modeLabel(tab.runtime?.mode) }}</span>
+              <button
+                v-if="openTabs.length > 1"
+                type="button"
+                class="tab-pill-close"
+                title="关闭并释放实例内存"
+                @click.stop="closeTab(tab.id)"
+              >
+                <el-icon :size="12"><Close /></el-icon>
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="topbar-right">
-          <span class="alive-hint">保活上限: {{ openTabs.length }}/{{ MAX_ALIVE_TABS }}</span>
-          <button class="theme-toggle" @click="reloadMenus" title="模拟重新拉取后端菜单接口">
-            ↻ 刷新菜单
-          </button>
-          <button class="theme-toggle" @click="toggleTheme">
-            {{ globalContext.theme === 'dark' ? '☀️ 浅色模式' : '🌙 深色模式' }}
-          </button>
-        </div>
-      </header>
+        <!-- 主面板区域（对齐 MemberPage.module.scss 的 M3 圆角卡片容器） -->
+        <div class="workspace-panel">
+          <template v-for="tab in openTabs" :key="tab.id">
+            <!-- 1. 内置应用中心概览 -->
+            <section
+              v-if="tab.runtime?.mode === 'builtin'"
+              v-show="activeToolId === tab.id"
+              class="builtin-view"
+            >
+              <div class="hero-surface">
+                <div class="hero-copy">
+                  <span class="hero-eyebrow">Material Design 3 · Element Plus · Vue 3</span>
+                  <h2 class="hero-title">统一诊断应用中心</h2>
+                  <p class="hero-desc">
+                    基于参考工程的 <b>Navigation Drawer / Rail 双态侧栏 + Tonal Surface</b> 规范打造，菜单树完全由后端元数据驱动，按需调度 <code>Monorepo</code>、<code>Wujie 微前端</code> 与 <code>iframe</code> 三类诊断工具。
+                  </p>
+                </div>
+                <div class="hero-actions">
+                  <el-button type="primary" @click="openMenuConfigDebugger">
+                    打开菜单配置调试器
+                  </el-button>
+                  <el-button @click="reloadMenus">刷新后端菜单</el-button>
+                </div>
+              </div>
 
-      <!-- 多 Tab 页签栏 -->
-      <div class="tabbar">
-        <div
-          v-for="tab in openTabs"
-          :key="tab.id"
-          class="tab-item"
-          :class="{ active: activeToolId === tab.id }"
-          @click="activeToolId = tab.id"
-        >
-          <span>{{ tab.title }}</span>
-          <span class="tab-mode">{{ modeLabel(tab.runtime?.mode) }}</span>
-          <button
-            v-if="openTabs.length > 1"
-            class="tab-close"
-            title="关闭并释放子工具内存"
-            @click.stop="closeTab(tab.id)"
-          >
-            ×
-          </button>
-        </div>
-      </div>
+              <div class="arch-grid">
+                <div
+                  v-for="item in flatMenuItems.filter((i) => i.id !== 'overview')"
+                  :key="item.id"
+                  class="m3-card"
+                >
+                  <div class="m3-card-head">
+                    <div class="m3-card-title-row">
+                      <MenuIcon :name="item.icon" :size="18" />
+                      <h3 class="m3-card-title">{{ item.title }}</h3>
+                    </div>
+                    <el-tag size="small" round :type="elTagType(item)">
+                      {{ itemBadgeText(item) }}
+                    </el-tag>
+                  </div>
+                  <p class="m3-card-desc">{{ item.subtitle || item.action?.type }}</p>
+                  <div class="m3-card-meta">
+                    <span>行为: <code>{{ item.action?.type || 'open_tab' }}</code></span>
+                    <span v-if="item.runtime?.mode">
+                      · 模式: <code>{{ item.runtime.mode }}</code>
+                    </span>
+                  </div>
+                  <div class="m3-card-actions">
+                    <el-button type="primary" plain size="small" @click="dispatchMenuAction(item)">
+                      触发交互 →
+                    </el-button>
+                  </div>
+                </div>
+              </div>
 
-      <!-- 主工作区 -->
-      <main class="workspace">
-        <template v-for="tab in openTabs" :key="tab.id">
-          <!-- 1. 内置应用中心概览 -->
-          <section
-            v-if="tab.runtime?.mode === 'builtin'"
-            v-show="activeToolId === tab.id"
-            class="builtin-view"
-          >
-            <div class="hero-card">
-              <h1>统一诊断应用中心 · 数据驱动菜单 + 三层接入 Demo</h1>
+              <div class="guide-surface">
+                <h3 class="guide-title">交互与规范验证点</h3>
+                <ol class="guide-list">
+                  <li>
+                    <b>侧栏双态平滑切换</b>：鼠标悬停左侧边栏右边缘会出现折叠按钮，点击可切换至 <code>80px Navigation Rail</code> 模式；收起后悬停/点击「运维与外部集成」可弹出悬浮二级菜单。
+                  </li>
+                  <li>
+                    <b>Element Plus + Material 3 主题同步</b>：点击右上角胶囊开关切换明/暗主题，基座、Element Plus 组件与所有嵌入子工具同步切换。
+                  </li>
+                  <li>
+                    <b>4 种数据驱动交互行为</b>：支持工作区页签（<code>open_tab</code>）、右侧抽屉（<code>open_drawer</code> 打开 Web 终端）、变量插值外链（<code>external_link</code>）与二次确认指令（<code>dispatch_command</code>）。
+                  </li>
+                  <li>
+                    <b>三层接入全链路联动</b>：打开「节点健康体检 (Monorepo)」点击联动 →「日志检索诊断 (Vue 3 Wujie)」点击 Trace →「链路与指标诊断 (React 18 Wujie)」。
+                  </li>
+                </ol>
+              </div>
+            </section>
+
+            <!-- 2. Wujie 微前端接入 -->
+            <div
+              v-else-if="tab.runtime?.mode === 'wujie'"
+              v-show="activeToolId === tab.id"
+              class="micro-container"
+            >
+              <WujieVue
+                width="100%"
+                height="100%"
+                :name="tab.id"
+                :url="resolveEntryUrl(tab.runtime.entry)"
+                :sync="Boolean(tab.runtime.syncRoute)"
+                :alive="tab.action?.keepAlive !== false"
+                :props="{ context: globalContext, navParams: navParamsMap[tab.id] || {} }"
+              />
+            </div>
+
+            <!-- 3. iframe 接入 -->
+            <div
+              v-else-if="tab.runtime?.mode === 'iframe'"
+              v-show="activeToolId === tab.id"
+              class="iframe-container"
+            >
+              <iframe
+                :ref="(el) => setIframeRef(tab.id, el)"
+                :src="resolveIframeUrl(tab.runtime.entry, tab.id)"
+                :sandbox="tab.runtime.sandbox || undefined"
+                class="tool-iframe"
+                title="iframe diagnostic tool"
+                @load="syncContextToIframe(tab.id)"
+              />
+            </div>
+          </template>
+
+          <!-- 4. Monorepo 本地子包异步懒加载 + KeepAlive 保活 -->
+          <KeepAlive :include="aliveMonorepoNames">
+            <component
+              :is="MONOREPO_COMPONENT_MAP[activeTab.runtime?.componentKey]"
+              v-if="
+                activeTab?.runtime?.mode === 'monorepo' &&
+                MONOREPO_COMPONENT_MAP[activeTab.runtime?.componentKey]
+              "
+              :key="activeTab.id"
+            />
+            <div v-else-if="activeTab?.runtime?.mode === 'monorepo'" class="fallback-card">
+              <h3>未找到对应的 Monorepo 子包组件</h3>
               <p>
-                左侧菜单树（图标、名称、折叠分组、角标、<b>交互行为</b>与<b>运行模式</b>）完全由后端接口数据驱动。点击不同菜单可体验 <code>open_tab</code>、<code>open_drawer</code>、<code>external_link</code> 与 <code>dispatch_command</code> 四种行为。
+                后端菜单下发的 <code>componentKey: "{{ activeTab.runtime?.componentKey }}"</code> 未在基座注册，可将配置模式切换为 <code>iframe</code> 兜底。
               </p>
             </div>
-
-            <div class="arch-grid">
-              <div class="arch-card" v-for="item in flatMenuItems.filter(i => i.id !== 'overview')" :key="item.id">
-                <div class="arch-card-head">
-                  <div style="display:flex;align-items:center;gap:8px">
-                    <MenuIcon :name="item.icon" />
-                    <h3>{{ item.title }}</h3>
-                  </div>
-                  <span class="mode-badge" :class="itemBadgeClass(item)">{{ itemBadgeText(item) }}</span>
-                </div>
-                <p class="arch-desc">{{ item.subtitle || item.action?.type }}</p>
-                <div class="arch-meta">
-                  行为: <code>{{ item.action?.type || 'open_tab' }}</code>
-                  <span v-if="item.runtime?.mode"> · 模式: <code>{{ item.runtime.mode }}</code></span>
-                </div>
-                <div v-if="item.runtime?.entry || item.action?.url" class="arch-meta truncate">
-                  目标: <code>{{ item.runtime?.entry || item.action?.url }}</code>
-                </div>
-                <button class="btn-open" @click="dispatchMenuAction(item)">触发交互 →</button>
-              </div>
-            </div>
-
-            <div class="guide-card">
-              <h3>数据驱动菜单亮点体验指南</h3>
-              <ol>
-                <li><b>多级可折叠菜单树</b>：点击左侧「运维脚本与外链（二级折叠）」可动态折叠/展开子菜单。</li>
-                <li><b>右侧滑出抽屉 (<code>open_drawer</code>)</b>：点击左侧「Web 诊断终端」，它不会切走你当前的日志/链路 Tab，而是从右侧滑出抽屉加载终端，方便边查日志边敲命令。</li>
-                <li><b>模板变量外链 &amp; 二次确认指令</b>：点击「一键采集节点快照」触发二次确认执行命令；点击「排障手册 (外链)」会自动插值当前 <code>cluster</code> 和 <code>node</code> 打开。</li>
-                <li><b>免发版热更新切换模式</b>：点击左下角 <code>⚙ 菜单配置调试器</code>，可实时把「日志检索诊断」从 <code>wujie</code> 改配成 <code>iframe</code>，或把「Web 诊断终端」改回 <code>open_tab</code>，保存即刻热更新。</li>
-              </ol>
-            </div>
-          </section>
-
-          <!-- 2. Wujie 微前端接入 -->
-          <div
-            v-else-if="tab.runtime?.mode === 'wujie'"
-            v-show="activeToolId === tab.id"
-            class="micro-container"
-          >
-            <WujieVue
-              width="100%"
-              height="100%"
-              :name="tab.id"
-              :url="resolveEntryUrl(tab.runtime.entry)"
-              :sync="Boolean(tab.runtime.syncRoute)"
-              :alive="tab.action?.keepAlive !== false"
-              :props="{ context: globalContext, navParams: navParamsMap[tab.id] || {} }"
-            />
-          </div>
-
-          <!-- 3. iframe 接入 -->
-          <div
-            v-else-if="tab.runtime?.mode === 'iframe'"
-            v-show="activeToolId === tab.id"
-            class="iframe-container"
-          >
-            <iframe
-              :ref="(el) => setIframeRef(tab.id, el)"
-              :src="resolveIframeUrl(tab.runtime.entry, tab.id)"
-              :sandbox="tab.runtime.sandbox || undefined"
-              class="tool-iframe"
-              title="iframe diagnostic tool"
-              @load="syncContextToIframe(tab.id)"
-            />
-          </div>
-        </template>
-
-        <!-- 4. Monorepo 本地子包异步懒加载 + KeepAlive 保活 -->
-        <KeepAlive :include="aliveMonorepoNames">
-          <component
-            :is="MONOREPO_COMPONENT_MAP[activeTab.runtime?.componentKey]"
-            v-if="activeTab?.runtime?.mode === 'monorepo' && MONOREPO_COMPONENT_MAP[activeTab.runtime?.componentKey]"
-            :key="activeTab.id"
-          />
-          <div
-            v-else-if="activeTab?.runtime?.mode === 'monorepo'"
-            class="fallback-card"
-          >
-            <h3>未找到对应的 Monorepo 子包组件</h3>
-            <p>
-              后端菜单下发的 <code>componentKey: "{{ activeTab.runtime?.componentKey }}"</code> 未在基座 <code>MONOREPO_COMPONENT_MAP</code> 中注册，请联系前端构建或临时将菜单模式切换为 <code>iframe</code>。
-            </p>
-          </div>
-        </KeepAlive>
+          </KeepAlive>
+        </div>
       </main>
     </div>
 
-    <!-- 右侧抽屉容器（action.type === 'open_drawer' 时使用，支持边看当前页面边使用辅助工具） -->
-    <div v-if="drawerTool" class="drawer-backdrop" @click.self="closeDrawer">
-      <section class="drawer-panel" :style="{ width: drawerTool.action?.drawerWidth || '640px' }">
-        <header class="drawer-header">
-          <div style="display:flex;align-items:center;gap:8px">
-            <MenuIcon :name="drawerTool.icon" />
-            <strong>{{ drawerTool.title }}</strong>
-            <span class="mode-badge" :class="drawerTool.runtime?.mode">{{ modeLabel(drawerTool.runtime?.mode) }}</span>
-          </div>
-          <button class="modal-x" @click="closeDrawer" title="关闭抽屉">×</button>
-        </header>
-        <div class="drawer-body">
-          <WujieVue
-            v-if="drawerTool.runtime?.mode === 'wujie'"
-            width="100%"
-            height="100%"
-            :name="`drawer-${drawerTool.id}`"
-            :url="resolveEntryUrl(drawerTool.runtime.entry)"
-            :sync="false"
-            :alive="false"
-            :props="{ context: globalContext, navParams: navParamsMap[drawerTool.id] || {} }"
-          />
-          <iframe
-            v-else-if="drawerTool.runtime?.mode === 'iframe'"
-            :ref="(el) => setIframeRef('__drawer__', el)"
-            :src="resolveIframeUrl(drawerTool.runtime.entry, drawerTool.id)"
-            :sandbox="drawerTool.runtime.sandbox || undefined"
-            class="tool-iframe"
-            title="drawer iframe tool"
-            @load="syncContextToIframe('__drawer__')"
-          />
-          <component
-            v-else-if="drawerTool.runtime?.mode === 'monorepo' && MONOREPO_COMPONENT_MAP[drawerTool.runtime?.componentKey]"
-            :is="MONOREPO_COMPONENT_MAP[drawerTool.runtime?.componentKey]"
-          />
-          <div v-else class="fallback-card">
-            <h3>暂不支持的抽屉运行时: {{ drawerTool.runtime?.mode }}</h3>
-          </div>
+    <!-- 右侧抽屉容器（Element Plus Drawer，支持 action.type === 'open_drawer'） -->
+    <el-drawer
+      v-model="drawerVisible"
+      :size="drawerTool?.action?.drawerWidth || '640px'"
+      destroy-on-close
+      @closed="onDrawerClosed"
+    >
+      <template #header>
+        <div v-if="drawerTool" class="drawer-head">
+          <MenuIcon :name="drawerTool.icon" :size="18" />
+          <span class="drawer-title">{{ drawerTool.title }}</span>
+          <el-tag size="small" round :type="elTagType(drawerTool)">
+            {{ itemBadgeText(drawerTool) }}
+          </el-tag>
         </div>
-      </section>
-    </div>
+      </template>
 
-    <!-- 全局 Toast 通知 -->
-    <div v-if="toast" class="global-toast" :class="toast.level">
-      <span>[{{ toast.toolId }}] {{ toast.message }}</span>
-    </div>
-
-    <!-- 全局模态弹窗（供子工具请求弹出） -->
-    <div v-if="globalModal" class="modal-backdrop" @click.self="globalModal = null">
-      <div class="modal-box">
-        <div class="modal-header">
-          <h3>{{ globalModal.title }}</h3>
-          <button class="modal-x" @click="globalModal = null">×</button>
-        </div>
-        <div class="modal-body">
-          <pre>{{ globalModal.content }}</pre>
-        </div>
-        <div class="modal-footer">
-          <span class="modal-source">来源: {{ globalModal.toolId }}</span>
-          <button class="btn-open" @click="globalModal = null">关闭</button>
+      <div v-if="drawerTool" class="drawer-content">
+        <WujieVue
+          v-if="drawerTool.runtime?.mode === 'wujie'"
+          width="100%"
+          height="100%"
+          :name="`drawer-${drawerTool.id}`"
+          :url="resolveEntryUrl(drawerTool.runtime.entry)"
+          :sync="false"
+          :alive="false"
+          :props="{ context: globalContext, navParams: navParamsMap[drawerTool.id] || {} }"
+        />
+        <iframe
+          v-else-if="drawerTool.runtime?.mode === 'iframe'"
+          :ref="(el) => setIframeRef('__drawer__', el)"
+          :src="resolveIframeUrl(drawerTool.runtime.entry, drawerTool.id)"
+          :sandbox="drawerTool.runtime.sandbox || undefined"
+          class="tool-iframe"
+          title="drawer iframe tool"
+          @load="syncContextToIframe('__drawer__')"
+        />
+        <component
+          :is="MONOREPO_COMPONENT_MAP[drawerTool.runtime?.componentKey]"
+          v-else-if="
+            drawerTool.runtime?.mode === 'monorepo' &&
+            MONOREPO_COMPONENT_MAP[drawerTool.runtime?.componentKey]
+          "
+        />
+        <div v-else class="fallback-card">
+          <h3>暂不支持的抽屉运行时: {{ drawerTool.runtime?.mode }}</h3>
         </div>
       </div>
-    </div>
+    </el-drawer>
 
-    <!-- 指令二次确认弹窗（dispatch_command 使用） -->
-    <div v-if="pendingCommand" class="modal-backdrop" @click.self="pendingCommand = null">
-      <div class="modal-box">
-        <div class="modal-header">
-          <h3>执行确认: {{ pendingCommand.title }}</h3>
-          <button class="modal-x" @click="pendingCommand = null">×</button>
+    <!-- 全局模态弹窗（Element Plus Dialog，供微前端/Monorepo/iframe 子工具请求顶层弹出） -->
+    <el-dialog
+      v-model="globalModalVisible"
+      :title="globalModal?.title || '全局信息'"
+      width="540px"
+      destroy-on-close
+    >
+      <pre v-if="globalModal" class="modal-pre">{{ globalModal.content }}</pre>
+      <template #footer>
+        <div class="dialog-footer">
+          <span v-if="globalModal" class="dialog-source">来源: {{ globalModal.toolId }}</span>
+          <el-button type="primary" @click="globalModalVisible = false">关闭</el-button>
         </div>
-        <div class="modal-body">
-          <p style="margin:0;font-size:14px;line-height:1.6">{{ pendingCommand.action.confirmText }}</p>
-        </div>
-        <div class="modal-footer">
-          <button class="btn-cancel" @click="pendingCommand = null">取消</button>
-          <button class="btn-open" @click="confirmAndRunCommand">确认执行</button>
-        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 后台菜单配置调试器（Element Plus Dialog） -->
+    <el-dialog
+      v-model="showMenuConfigModal"
+      title="后台菜单配置调试器 (Mock API 数据驱动)"
+      width="760px"
+    >
+      <div class="preset-row">
+        <el-button size="small" @click="presetTerminalAsTab">
+          预设1: 把「Web终端」改为 open_tab
+        </el-button>
+        <el-button size="small" @click="presetLogAsIframe">
+          预设2: 把「日志诊断」切为 iframe 模式
+        </el-button>
+        <el-button size="small" @click="presetAppendRemoteIconItem">
+          预设3: 新增远程图标工具
+        </el-button>
+        <el-button size="small" @click="presetResetDefault">恢复默认菜单</el-button>
       </div>
-    </div>
 
-    <!-- 后台菜单配置调试器弹窗 -->
-    <div v-if="showMenuConfigModal" class="modal-backdrop" @click.self="showMenuConfigModal = false">
-      <div class="modal-box modal-wide">
-        <div class="modal-header">
-          <h3>后台菜单配置调试器 (Mock API 数据驱动)</h3>
-          <button class="modal-x" @click="showMenuConfigModal = false">×</button>
-        </div>
-        <div class="preset-row">
-          <button class="btn-preset" @click="presetTerminalAsTab">预设1: 把「Web终端」改为 open_tab</button>
-          <button class="btn-preset" @click="presetLogAsIframe">预设2: 把「日志诊断」切换为 iframe 模式</button>
-          <button class="btn-preset" @click="presetAppendRemoteIconItem">预设3: 新增远程图标外部工具</button>
-          <button class="btn-preset" @click="presetResetDefault">恢复默认菜单</button>
-        </div>
-        <textarea v-model="menuJsonDraft" class="json-editor" spellcheck="false" />
-        <div v-if="jsonDraftError" class="json-error">{{ jsonDraftError }}</div>
-        <div class="modal-footer">
-          <span class="modal-source">修改后点击应用，左侧菜单立即无刷新热更新</span>
-          <div style="display:flex;gap:8px">
-            <button class="btn-cancel" @click="showMenuConfigModal = false">取消</button>
-            <button class="btn-open" @click="applyMenuJsonDraft">应用并热更新菜单</button>
+      <el-input
+        v-model="menuJsonDraft"
+        type="textarea"
+        :rows="14"
+        class="json-textarea"
+        spellcheck="false"
+      />
+      <div v-if="jsonDraftError" class="json-error">{{ jsonDraftError }}</div>
+
+      <template #footer>
+        <div class="dialog-footer">
+          <span class="dialog-source">应用后左侧菜单树与面包屑将无刷新热更新</span>
+          <div style="display: flex; gap: 8px">
+            <el-button @click="showMenuConfigModal = false">取消</el-button>
+            <el-button type="primary" @click="applyMenuJsonDraft">应用并热更新菜单</el-button>
           </div>
         </div>
-      </div>
-    </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { Close } from '@element-plus/icons-vue';
 import WujieVue from 'wujie-vue3';
 import { MSG_TYPE, initMonorepoBridge } from '@diag/sdk';
-import MenuTreeNode from './menu/MenuTreeNode.vue';
-import MenuIcon from './menu/MenuIcon.vue';
+import { globalContext } from '@/composables/useAppState';
+import SideNav from '@/layouts/components/SideNav/SideNav.vue';
+import TopBar from '@/layouts/components/TopBar/TopBar.vue';
+import PageBreadcrumb from '@/layouts/components/PageBreadcrumb/PageBreadcrumb.vue';
+import MenuIcon from '@/menu/MenuIcon.vue';
 import {
   fetchPortalMenus,
   interpolateUrl,
@@ -318,7 +305,7 @@ import {
   normalizeAndIndexMenus,
   resetMockMenus,
   updateMockMenus,
-} from './menu/mockMenuApi';
+} from '@/menu/mockMenuApi';
 
 const { bus, destroyApp } = WujieVue;
 const MAX_ALIVE_TABS = 5;
@@ -334,36 +321,24 @@ const expandedMap = reactive({});
 
 const openTabs = ref([]);
 const activeToolId = ref('overview');
-const drawerTool = ref(null);
 const navParamsMap = reactive({});
 
-const globalContext = reactive({
-  cluster: 'prod-cn-east-01',
-  node: 'node-k8s-worker-04',
-  timeRange: '15m',
-  theme: 'light',
-  operator: 'platform-admin',
-});
+const drawerVisible = ref(false);
+const drawerTool = ref(null);
 
-const monorepoBridge = initMonorepoBridge({
-  getContext: () => ({ ...globalContext }),
-  onNavigate: (toolId, params) => navigateById(toolId, params),
-  onNotify: ({ toolId, level, message }) => showToast(toolId, level, message),
-  onOpenModal: (payload) => {
-    globalModal.value = payload;
+const globalModal = ref(null);
+const globalModalVisible = computed({
+  get: () => Boolean(globalModal.value),
+  set: (val) => {
+    if (!val) globalModal.value = null;
   },
 });
-
-const toast = ref(null);
-const globalModal = ref(null);
-const pendingCommand = ref(null);
 
 const showMenuConfigModal = ref(false);
 const menuJsonDraft = ref('');
 const jsonDraftError = ref('');
 
 const iframeRefs = new Map();
-let toastTimer = null;
 
 function setIframeRef(id, el) {
   if (el) {
@@ -374,6 +349,14 @@ function setIframeRef(id, el) {
 }
 
 const activeTab = computed(() => openTabs.value.find((t) => t.id === activeToolId.value));
+const activeMenuIds = computed(() => {
+  const ids = [activeToolId.value];
+  if (drawerVisible.value && drawerTool.value?.id) {
+    ids.push(drawerTool.value.id);
+  }
+  return ids.filter(Boolean);
+});
+
 const aliveMonorepoNames = computed(() =>
   openTabs.value
     .filter((t) => t.runtime?.mode === 'monorepo' && t.action?.keepAlive !== false)
@@ -388,6 +371,15 @@ const flatMenuItems = computed(() => {
   return list;
 });
 
+const monorepoBridge = initMonorepoBridge({
+  getContext: () => ({ ...globalContext }),
+  onNavigate: (toolId, params) => navigateById(toolId, params),
+  onNotify: ({ toolId, level, message }) => showNotify(toolId, level, message),
+  onOpenModal: (payload) => {
+    globalModal.value = payload;
+  },
+});
+
 function modeLabel(mode) {
   if (mode === 'monorepo') return 'Monorepo';
   if (mode === 'wujie') return '微前端';
@@ -395,18 +387,20 @@ function modeLabel(mode) {
   return '基座';
 }
 
-function itemBadgeClass(item) {
-  if (item.runtime?.mode) return item.runtime.mode;
-  if (item.action?.type === 'external_link') return 'external';
-  if (item.action?.type === 'dispatch_command') return 'command';
-  return 'builtin';
-}
-
 function itemBadgeText(item) {
   if (item.runtime?.mode) return modeLabel(item.runtime.mode);
   if (item.action?.type === 'external_link') return '外链';
   if (item.action?.type === 'dispatch_command') return '指令';
   return '动作';
+}
+
+function elTagType(item) {
+  const mode = item.runtime?.mode;
+  if (mode === 'monorepo') return 'primary';
+  if (mode === 'wujie') return 'success';
+  if (mode === 'iframe') return 'warning';
+  if (item.action?.type === 'external_link') return 'info';
+  return 'info';
 }
 
 function toggleGroupExpand(groupId) {
@@ -429,16 +423,18 @@ function resolveIframeUrl(entry, toolId) {
   return `${base}${base.includes('?') ? '&' : '?'}${qs}`;
 }
 
-function showToast(toolId, level, message) {
-  toast.value = { toolId, level, message };
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.value = null;
-  }, 3500);
+function showNotify(toolId, level, message) {
+  const type = ['success', 'warning', 'info', 'error'].includes(level) ? level : 'info';
+  ElMessage({
+    type,
+    message: `[${toolId}] ${message}`,
+    duration: 3200,
+    offset: 72,
+  });
 }
 
-/** 统一菜单动作分发器：菜单点击 & 跨工具跳转共用 */
-function dispatchMenuAction(menuNode, overrideParams = null) {
+/** 统一菜单动作分发器 */
+async function dispatchMenuAction(menuNode, overrideParams = null) {
   if (!menuNode || menuNode.type !== 'item') return;
   const action = menuNode.action || { type: 'open_tab' };
   const mergedParams = { ...(action.defaultParams || {}), ...(overrideParams || {}) };
@@ -450,17 +446,27 @@ function dispatchMenuAction(menuNode, overrideParams = null) {
       navParamsMap[menuNode.id] = mergedParams;
     }
     drawerTool.value = menuNode;
+    drawerVisible.value = true;
   } else if (action.type === 'external_link') {
     const finalUrl = interpolateUrl(action.url, globalContext);
     if (!isSafeHttpUrl(finalUrl)) {
-      showToast('portal', 'error', `已拦截不安全的外链协议: ${finalUrl}`);
+      ElMessage.error(`已拦截不安全的外链协议: ${finalUrl}`);
       return;
     }
     window.open(finalUrl, action.target || '_blank', 'noopener,noreferrer');
-    showToast('portal', 'info', `已打开外部链接: ${finalUrl}`);
+    ElMessage.info(`已打开外部链接: ${finalUrl}`);
   } else if (action.type === 'dispatch_command') {
     if (action.confirmText) {
-      pendingCommand.value = menuNode;
+      try {
+        await ElMessageBox.confirm(action.confirmText, `执行确认: ${menuNode.title}`, {
+          confirmButtonText: '确认执行',
+          cancelButtonText: '取消',
+          type: 'info',
+        });
+        executeCommand(menuNode);
+      } catch {
+        // 用户取消
+      }
     } else {
       executeCommand(menuNode);
     }
@@ -472,7 +478,7 @@ function navigateById(toolId, params = null) {
   if (node) {
     dispatchMenuAction(node, params);
   } else {
-    showToast('portal', 'warn', `未在当前菜单配置中找到目标工具: ${toolId}`);
+    ElMessage.warning(`未在当前菜单配置中找到目标工具: ${toolId}`);
   }
 }
 
@@ -524,16 +530,9 @@ function closeTab(toolId) {
   }
 }
 
-function closeDrawer() {
-  if (!drawerTool.value) return;
+function onDrawerClosed() {
   iframeRefs.delete('__drawer__');
   drawerTool.value = null;
-}
-
-function confirmAndRunCommand() {
-  const node = pendingCommand.value;
-  pendingCommand.value = null;
-  if (node) executeCommand(node);
 }
 
 function executeCommand(menuNode) {
@@ -550,12 +549,8 @@ function executeCommand(menuNode) {
         `采集产物: snapshot-${globalContext.node}-${Date.now()}.tar.gz (模拟)`,
     };
   } else {
-    showToast('portal', 'success', `已执行指令「${menuNode.title}」(${cmd})`);
+    ElMessage.success(`已执行指令「${menuNode.title}」(${cmd})`);
   }
-}
-
-function toggleTheme() {
-  globalContext.theme = globalContext.theme === 'dark' ? 'light' : 'dark';
 }
 
 function syncContextToIframe(refKey) {
@@ -591,7 +586,6 @@ async function reloadMenus() {
   menuTree.value = tree;
   menuIndex.value = index;
 
-  // 若当前暂无打开的 Tab，默认打开概览或第一个可用项
   if (openTabs.value.length === 0) {
     const first = index.get('overview') || flatMenuItems.value[0];
     if (first) {
@@ -599,9 +593,14 @@ async function reloadMenus() {
       activeToolId.value = first.id;
     }
   } else {
-    // 同步已打开 Tab 的最新元数据配置（例如标题变更），不丢现场
     openTabs.value = openTabs.value.map((tab) => index.get(tab.id) || tab);
   }
+}
+
+function handleResetMenus() {
+  resetMockMenus();
+  reloadMenus();
+  ElMessage.success('已恢复默认菜单配置');
 }
 
 function openMenuConfigDebugger() {
@@ -620,7 +619,7 @@ function applyMenuJsonDraft() {
     updateMockMenus(parsed);
     showMenuConfigModal.value = false;
     reloadMenus();
-    showToast('portal', 'success', '菜单配置已热更新，左侧菜单已按最新元数据重绘');
+    ElMessage.success('菜单配置已热更新，左侧菜单已按最新元数据重绘');
   } catch (err) {
     jsonDraftError.value = `JSON 格式错误: ${err.message}`;
   }
@@ -675,9 +674,9 @@ function presetAppendRemoteIconItem() {
       id: `custom-ext-${Date.now().toString().slice(-4)}`,
       type: 'item',
       title: '远程图标自定义终端',
+      shortTitle: '自定义',
       subtitle: '动态新增 · 远程 SVG',
       icon: 'https://api.iconify.design/lucide/cpu.svg',
-      badge: { text: 'HOT', tone: 'info' },
       order: 99,
       visible: true,
       action: { type: 'open_tab', keepAlive: true },
@@ -705,22 +704,9 @@ function handleIframeMessage(event) {
   } else if (data.type === MSG_TYPE.NAVIGATE_TOOL && data.payload?.toolId) {
     navigateById(data.payload.toolId, data.payload.params || {});
   } else if (data.type === MSG_TYPE.GLOBAL_NOTIFY && data.payload) {
-    showToast(data.payload.toolId, data.payload.level, data.payload.message);
+    showNotify(data.payload.toolId, data.payload.level, data.payload.message);
   } else if (data.type === MSG_TYPE.OPEN_GLOBAL_MODAL && data.payload) {
     globalModal.value = data.payload;
-  }
-}
-
-function handleKeydown(event) {
-  if (event.key !== 'Escape') return;
-  if (showMenuConfigModal.value) {
-    showMenuConfigModal.value = false;
-  } else if (pendingCommand.value) {
-    pendingCommand.value = null;
-  } else if (globalModal.value) {
-    globalModal.value = null;
-  } else if (drawerTool.value) {
-    closeDrawer();
   }
 }
 
@@ -729,239 +715,139 @@ onMounted(async () => {
     navigateById(toolId, params);
   });
   bus.$on(MSG_TYPE.GLOBAL_NOTIFY, ({ toolId, level, message }) => {
-    showToast(toolId, level, message);
+    showNotify(toolId, level, message);
   });
   bus.$on(MSG_TYPE.OPEN_GLOBAL_MODAL, (payload) => {
     globalModal.value = payload;
   });
   window.addEventListener('message', handleIframeMessage);
-  window.addEventListener('keydown', handleKeydown);
 
   await reloadMenus();
 });
 
 onUnmounted(() => {
   window.removeEventListener('message', handleIframeMessage);
-  window.removeEventListener('keydown', handleKeydown);
 });
 </script>
 
-<style scoped>
-.portal-shell {
-  display: flex;
+<style scoped lang="scss">
+.layout-root {
   height: 100vh;
   width: 100vw;
+  display: flex;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background: #f1f5f9;
-  color: #0f172a;
-}
-.portal-shell.dark {
-  background: #020617;
-  color: #e2e8f0;
+  background-color: $color-surface;
 }
 
-.sidebar {
-  width: 268px;
-  flex-shrink: 0;
-  background: #0f172a;
-  color: #e2e8f0;
+.workspace-column {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #1e293b;
 }
-.brand {
+
+.main-canvas {
+  flex: 1;
+  min-height: 0;
+  padding: $spacing-lg $spacing-2xl $spacing-2xl;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.canvas-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 16px;
-  border-bottom: 1px solid #1e293b;
-}
-.brand-logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: #2563eb;
-  color: #fff;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-.brand-meta {
-  min-width: 0;
-}
-.brand-title {
-  font-weight: 700;
-  font-size: 15px;
-}
-.brand-sub {
-  font-size: 11px;
-  color: #94a3b8;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.menu-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px;
-}
-.sidebar-footer {
-  padding: 12px;
-  border-top: 1px solid #1e293b;
-}
-.btn-register {
-  width: 100%;
-  padding: 9px;
-  border-radius: 8px;
-  border: 1px dashed #475569;
-  background: #1e293b;
-  color: #e2e8f0;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-}
-.btn-register:hover {
-  border-color: #60a5fa;
-  color: #fff;
-}
-
-.main-area {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.topbar {
-  height: 54px;
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  padding: 0 18px;
-  display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
-}
-.dark .topbar {
-  background: #0f172a;
-  border-bottom-color: #1e293b;
-}
-.context-controls {
-  display: flex;
-  align-items: center;
-  gap: 14px;
   flex-wrap: wrap;
-}
-.ctrl-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: #64748b;
-}
-.ctrl-item select {
-  padding: 5px 8px;
-  border-radius: 6px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #0f172a;
-  font-size: 12px;
-}
-.dark .ctrl-item select {
-  background: #1e293b;
-  border-color: #334155;
-  color: #f8fafc;
-}
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.alive-hint {
-  font-size: 12px;
-  color: #64748b;
-}
-.theme-toggle {
-  padding: 6px 10px;
-  border-radius: 7px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #1e293b;
-  cursor: pointer;
-  font-size: 12px;
-}
-.dark .theme-toggle {
-  background: #1e293b;
-  border-color: #334155;
-  color: #f8fafc;
+  gap: $spacing-md;
+  flex-shrink: 0;
 }
 
-.tabbar {
+.tab-strip {
   display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.tab-pill {
+  @include focus-ring;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px 0;
-  background: #e2e8f0;
-  border-bottom: 1px solid #cbd5e1;
-  overflow-x: auto;
-  flex-shrink: 0;
-}
-.dark .tabbar {
-  background: #0f172a;
-  border-bottom-color: #1e293b;
-}
-.tab-item {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
-  border-radius: 8px 8px 0 0;
-  background: #cbd5e1;
-  color: #334155;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 6px $spacing-md;
+  border-radius: $radius-full;
+  background-color: $color-surface-container;
+  border: 1px solid $color-outline-variant;
+  color: $color-on-surface-variant;
+  @include text-label-md;
   cursor: pointer;
   user-select: none;
-}
-.dark .tab-item {
-  background: #1e293b;
-  color: #94a3b8;
-}
-.tab-item.active {
-  background: #f8fafc;
-  color: #0f172a;
-}
-.dark .tab-item.active {
-  background: #020617;
-  color: #f8fafc;
-}
-.tab-mode {
-  font-size: 10px;
-  opacity: 0.7;
-}
-.tab-close {
-  background: transparent;
-  border: none;
-  color: inherit;
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  padding: 0 2px;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    color $motion-duration-fast $motion-easing-standard,
+    border-color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container-high;
+    color: $color-on-surface;
+  }
 }
 
-.workspace {
-  flex: 1;
-  position: relative;
-  overflow: auto;
+.tab-pill-active {
+  background-color: $color-primary-container;
+  border-color: $color-primary-container;
+  color: $color-on-primary-container;
+
+  &:hover {
+    background-color: $color-primary-container;
+    color: $color-on-primary-container;
+  }
 }
+
+.tab-pill-mode {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+.tab-pill-close {
+  @include flex-center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: $radius-full;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+
+  &:hover {
+    background-color: rgba(0, 0, 0, 0.1);
+  }
+}
+
+// 参照 MemberPage.module.scss 的 M3 圆角工作区面板
+.workspace-panel {
+  flex: 1;
+  min-height: 0;
+  background-color: $color-background;
+  border-radius: $radius-xl;
+  border: 1px solid $color-outline-variant;
+  box-shadow: $shadow-card;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .micro-container,
 .iframe-container {
   width: 100%;
   height: 100%;
+  flex: 1;
 }
+
 .tool-iframe {
   width: 100%;
   height: 100%;
@@ -969,325 +855,205 @@ onUnmounted(() => {
   display: block;
 }
 
+// 遵循 MD3 宽屏阅读最大宽度约束 (840-1040dp)
 .builtin-view {
-  padding: 24px;
-  max-width: 1080px;
+  width: 100%;
+  max-width: 1040px;
   margin: 0 auto;
-}
-.hero-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 22px 24px;
-  margin-bottom: 18px;
-}
-.dark .hero-card {
-  background: #0f172a;
-  border-color: #1e293b;
-}
-.hero-card h1 {
-  margin: 0 0 8px;
-  font-size: 20px;
-}
-.hero-card p {
-  margin: 0;
-  color: #475569;
-  font-size: 14px;
-  line-height: 1.6;
-}
-.dark .hero-card p {
-  color: #94a3b8;
-}
-.arch-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
-}
-.arch-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 16px;
+  padding: $spacing-2xl;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: $spacing-xl;
 }
-.dark .arch-card {
-  background: #0f172a;
-  border-color: #1e293b;
-}
-.arch-card-head {
+
+.hero-surface {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: $spacing-lg;
+  padding: $spacing-2xl;
+  border-radius: $radius-lg;
+  background-color: $color-surface-container;
+  border: 1px solid $color-outline-variant;
 }
-.arch-card-head h3 {
+
+.hero-copy {
+  flex: 1;
+  min-width: 260px;
+}
+
+.hero-eyebrow {
+  display: inline-block;
+  padding: 2px $spacing-sm;
+  border-radius: $radius-full;
+  background-color: $color-primary-container;
+  color: $color-on-primary-container;
+  @include text-label-sm;
+  margin-bottom: $spacing-sm;
+}
+
+.hero-title {
+  margin: 0 0 $spacing-xs;
+  @include text-headline-md;
+  color: $color-on-surface;
+}
+
+.hero-desc {
   margin: 0;
-  font-size: 15px;
+  @include text-body-md;
+  color: $color-on-surface-variant;
 }
-.arch-desc {
+
+.hero-actions {
+  display: flex;
+  gap: $spacing-sm;
+  flex-wrap: wrap;
+}
+
+.arch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: $spacing-lg;
+}
+
+.m3-card {
+  padding: $spacing-lg;
+  border-radius: $radius-md;
+  background-color: $color-surface;
+  border: 1px solid $color-outline-variant;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  transition:
+    background-color $motion-duration-fast $motion-easing-standard,
+    border-color $motion-duration-fast $motion-easing-standard;
+
+  &:hover {
+    background-color: $color-surface-container;
+    border-color: $color-outline;
+  }
+}
+
+.m3-card-head {
+  @include flex-between;
+  gap: $spacing-sm;
+}
+
+.m3-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+  color: $color-on-surface;
+}
+
+.m3-card-title {
   margin: 0;
-  font-size: 13px;
-  color: #475569;
+  @include text-title-md;
 }
-.dark .arch-desc {
-  color: #94a3b8;
+
+.m3-card-desc {
+  margin: 0;
+  @include text-body-sm;
+  color: $color-on-surface-variant;
 }
-.arch-meta {
-  font-size: 12px;
-  color: #64748b;
+
+.m3-card-meta {
+  @include text-label-sm;
+  color: $color-on-surface-variant;
 }
-.arch-meta.truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.mode-badge {
-  font-size: 10px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.mode-badge.monorepo {
-  background: #581c87;
-  color: #e9d5ff;
-}
-.mode-badge.wujie {
-  background: #065f46;
-  color: #6ee7b7;
-}
-.mode-badge.iframe {
-  background: #92400e;
-  color: #fde68a;
-}
-.mode-badge.builtin {
-  background: #334155;
-  color: #e2e8f0;
-}
-.mode-badge.external {
-  background: #1e3a8a;
-  color: #bfdbfe;
-}
-.mode-badge.command {
-  background: #3f3f46;
-  color: #f4f4f5;
-}
-.btn-open {
+
+.m3-card-actions {
   margin-top: auto;
-  align-self: flex-start;
-  padding: 7px 14px;
-  border-radius: 7px;
-  border: none;
-  background: #2563eb;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
+  padding-top: $spacing-xs;
 }
-.guide-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 18px 24px;
+
+.guide-surface {
+  padding: $spacing-xl $spacing-2xl;
+  border-radius: $radius-lg;
+  background-color: $color-surface;
+  border: 1px solid $color-outline-variant;
 }
-.dark .guide-card {
-  background: #0f172a;
-  border-color: #1e293b;
+
+.guide-title {
+  margin: 0 0 $spacing-md;
+  @include text-title-md;
+  color: $color-on-surface;
 }
-.guide-card h3 {
-  margin: 0 0 10px;
-  font-size: 15px;
-}
-.guide-card ol {
+
+.guide-list {
   margin: 0;
-  padding-left: 20px;
-  font-size: 13px;
-  line-height: 1.8;
-  color: #334155;
-}
-.dark .guide-card ol {
-  color: #cbd5e1;
+  padding-left: $spacing-xl;
+  @include text-body-md;
+  color: $color-on-surface-variant;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
 }
 
 .fallback-card {
-  margin: 24px;
-  padding: 24px;
-  background: #fff;
-  border: 1px dashed #f59e0b;
-  border-radius: 10px;
-}
-.dark .fallback-card {
-  background: #1e293b;
+  margin: $spacing-2xl;
+  padding: $spacing-2xl;
+  border-radius: $radius-md;
+  background-color: $color-warning-container;
+  color: $color-on-warning-container;
 }
 
-/* 右侧抽屉 */
-.drawer-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+.drawer-head {
   display: flex;
-  justify-content: flex-end;
-  z-index: 2500;
-}
-.drawer-panel {
-  height: 100vh;
-  max-width: 90vw;
-  background: #fff;
-  color: #0f172a;
-  display: flex;
-  flex-direction: column;
-  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.25);
-}
-.dark .drawer-panel {
-  background: #0f172a;
-  color: #f8fafc;
-}
-.drawer-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-}
-.dark .drawer-header {
-  border-bottom-color: #1e293b;
-}
-.drawer-body {
-  flex: 1;
-  min-height: 0;
+  gap: $spacing-sm;
 }
 
-.global-toast {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  background: #0f172a;
-  color: #fff;
-  padding: 12px 18px;
-  border-radius: 9px;
-  font-size: 13px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
-  z-index: 3500;
-  border-left: 4px solid #22c55e;
-}
-.global-toast.warn {
-  border-left-color: #f59e0b;
-}
-.global-toast.error {
-  border-left-color: #ef4444;
+.drawer-title {
+  @include text-title-md;
+  color: $color-on-surface;
 }
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.6);
-  display: grid;
-  place-items: center;
-  z-index: 3000;
+.drawer-content {
+  width: 100%;
+  height: calc(100vh - 90px);
 }
-.modal-box {
-  width: min(520px, 92vw);
-  background: #fff;
-  color: #0f172a;
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
-}
-.modal-box.modal-wide {
-  width: min(760px, 94vw);
-}
-.dark .modal-box {
-  background: #1e293b;
-  color: #f8fafc;
-}
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-.modal-header h3 {
-  margin: 0;
-  font-size: 16px;
-}
-.modal-x {
-  background: transparent;
-  border: none;
-  font-size: 20px;
-  cursor: pointer;
-  color: inherit;
-}
-.modal-body pre {
+
+.modal-pre {
   white-space: pre-wrap;
-  background: #f1f5f9;
-  padding: 12px;
-  border-radius: 8px;
+  background-color: $color-surface-container;
+  color: $color-on-surface;
+  padding: $spacing-md;
+  border-radius: $radius-sm;
   font-size: 13px;
   line-height: 1.6;
   margin: 0;
 }
-.dark .modal-body pre {
-  background: #0f172a;
-}
-.modal-footer {
-  margin-top: 16px;
+
+.dialog-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  width: 100%;
 }
-.modal-source {
-  font-size: 12px;
-  color: #64748b;
+
+.dialog-source {
+  @include text-body-sm;
+  color: $color-on-surface-variant;
 }
+
 .preset-row {
   display: flex;
-  gap: 8px;
+  gap: $spacing-sm;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-bottom: $spacing-md;
 }
-.btn-preset {
-  padding: 5px 10px;
-  border-radius: 6px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #1e293b;
-  font-size: 12px;
-  cursor: pointer;
-}
-.dark .btn-preset {
-  background: #0f172a;
-  border-color: #334155;
-  color: #e2e8f0;
-}
-.json-editor {
-  width: 100%;
-  height: 320px;
-  box-sizing: border-box;
+
+.json-textarea :deep(textarea) {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   line-height: 1.5;
-  padding: 12px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #0f172a;
-  color: #e2e8f0;
-  resize: vertical;
 }
+
 .json-error {
-  margin-top: 8px;
-  font-size: 12px;
-  color: #dc2626;
-}
-.btn-cancel {
-  padding: 7px 14px;
-  border-radius: 7px;
-  border: 1px solid #cbd5e1;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font-size: 12px;
+  margin-top: $spacing-sm;
+  @include text-body-sm;
+  color: $color-error;
 }
 </style>

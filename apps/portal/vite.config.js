@@ -1,13 +1,26 @@
+import { resolve } from 'path';
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 
 export default defineConfig({
   plugins: [vue()],
+  resolve: {
+    alias: {
+      '@': resolve(import.meta.dirname, './src'),
+    },
+  },
+  css: {
+    preprocessorOptions: {
+      scss: {
+        // 自动向所有 scss / <style lang="scss"> 注入 Material 3 变量与 Mixin
+        additionalData: `@use "@/assets/style/variables.scss" as *;`,
+      },
+    },
+  },
   server: {
     port: 5173,
     host: '0.0.0.0',
     proxy: {
-      // 同域网关代理：模拟生产环境 Nginx 按路径分发给不同前端服务
       '/micro/tool-log': {
         target: 'http://127.0.0.1:5174',
         changeOrigin: true,

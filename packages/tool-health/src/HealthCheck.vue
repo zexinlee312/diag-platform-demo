@@ -125,16 +125,12 @@ onUnmounted(() => {
 
 <style scoped>
 .health-app {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  padding: 20px;
+  font-family: 'Roboto', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+  padding: 24px;
   min-height: 100%;
   box-sizing: border-box;
-  background: #f8fafc;
-  color: #0f172a;
-}
-.health-app.dark {
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--md-sys-color-background, #ffffff);
+  color: var(--md-sys-color-on-surface, #1f1f1f);
 }
 .tool-banner {
   display: flex;
@@ -143,14 +139,10 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 10px;
   padding: 12px 16px;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  margin-bottom: 14px;
-}
-.dark .tool-banner {
-  background: #1e293b;
-  border-color: #334155;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background: var(--md-sys-color-surface, #f8f9fa);
+  border: 1px solid var(--md-sys-color-outline-variant, #f1f3f4);
+  margin-bottom: 16px;
 }
 .banner-left {
   display: flex;
@@ -159,36 +151,23 @@ onUnmounted(() => {
   gap: 8px;
 }
 .tech-tag.mono-pkg {
-  background: #f3e8ff;
-  color: #6b21a8;
-  border: 1px solid #d8b4fe;
+  background: var(--md-sys-color-secondary-container, #e8def8);
+  color: var(--md-sys-color-on-secondary-container, #1d192b);
   font-size: 12px;
-  font-weight: 600;
-  padding: 3px 9px;
-  border-radius: 999px;
-}
-.dark .tech-tag.mono-pkg {
-  background: #3b0764;
-  color: #e9d5ff;
-  border-color: #6b21a8;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
 }
 .runtime-tag {
   font-size: 12px;
-  color: #64748b;
-  padding: 3px 8px;
-  background: #f1f5f9;
-  border-radius: 6px;
-}
-.dark .runtime-tag {
-  background: #334155;
-  color: #cbd5e1;
+  color: var(--md-sys-color-on-surface-variant, #444746);
+  padding: 3px 10px;
+  background: var(--md-sys-color-surface-container, #f3f5f6);
+  border-radius: var(--md-sys-shape-corner-small, 8px);
 }
 .ctx-pill {
   font-size: 12px;
-  color: #475569;
-}
-.dark .ctx-pill {
-  color: #94a3b8;
+  color: var(--md-sys-color-on-surface-variant, #444746);
 }
 .banner-actions {
   display: flex;
@@ -196,42 +175,33 @@ onUnmounted(() => {
   flex-wrap: wrap;
 }
 .btn-secondary {
-  padding: 7px 12px;
-  border-radius: 7px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #1e293b;
+  padding: 7px 14px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: 1px solid var(--md-sys-color-outline, #e0e2e0);
+  background: var(--md-sys-color-background, #ffffff);
+  color: var(--md-sys-color-on-surface, #1f1f1f);
   cursor: pointer;
   font-size: 12px;
-}
-.dark .btn-secondary {
-  background: #334155;
-  border-color: #475569;
-  color: #f8fafc;
+  font-weight: 500;
 }
 .btn-primary {
-  padding: 7px 12px;
-  border-radius: 7px;
-  border: 1px solid #7e22ce;
-  background: #7e22ce;
-  color: #fff;
+  padding: 7px 14px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
+  border: none;
+  background: var(--md-sys-color-primary, #0b57d0);
+  color: var(--md-sys-color-on-primary, #ffffff);
   cursor: pointer;
   font-size: 12px;
+  font-weight: 500;
 }
 .hint-box {
-  padding: 10px 14px;
-  border-radius: 8px;
-  background: #faf5ff;
-  border: 1px solid #e9d5ff;
-  color: #581c87;
+  padding: 12px 16px;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background: var(--md-sys-color-primary-container, #d3e3fd);
+  color: var(--md-sys-color-on-primary-container, #041e49);
   font-size: 12px;
   line-height: 1.6;
   margin-bottom: 16px;
-}
-.dark .hint-box {
-  background: #2e1065;
-  border-color: #581c87;
-  color: #e9d5ff;
 }
 .check-grid {
   display: grid;
@@ -243,18 +213,15 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  background: var(--md-sys-color-surface, #f8f9fa);
+  border: 1px solid var(--md-sys-color-outline-variant, #f1f3f4);
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
   padding: 14px;
   cursor: pointer;
 }
-.dark .check-card {
-  background: #1e293b;
-  border-color: #334155;
-}
 .check-card.checked {
-  border-color: #7e22ce;
+  border-color: var(--md-sys-color-primary, #0b57d0);
+  background: var(--md-sys-color-surface-container, #f3f5f6);
 }
 .check-top {
   display: flex;
@@ -262,64 +229,52 @@ onUnmounted(() => {
   gap: 8px;
 }
 .check-title {
-  font-weight: 600;
+  font-weight: 500;
   font-size: 13px;
   flex: 1;
 }
 .status-pill {
   font-size: 11px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-corner-full, 9999px);
 }
 .status-pill.ok {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--m3-success-container, #e6f4ea);
+  color: var(--m3-on-success-container, #0d652d);
 }
 .status-pill.warn {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--m3-warning-container, #ffeedc);
+  color: var(--m3-on-warning-container, #5c3000);
 }
 .status-pill.err {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: var(--md-sys-color-error-container, #fce8e6);
+  color: var(--m3-on-error-container, #8c1d18);
 }
 .check-detail {
   font-size: 12px;
-  color: #64748b;
+  color: var(--md-sys-color-on-surface-variant, #444746);
   padding-left: 22px;
 }
-.dark .check-detail {
-  color: #94a3b8;
-}
 .note-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  background: var(--md-sys-color-surface, #f8f9fa);
+  border: 1px solid var(--md-sys-color-outline-variant, #f1f3f4);
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
   padding: 14px;
-}
-.dark .note-card {
-  background: #1e293b;
-  border-color: #334155;
 }
 .note-label {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: 8px;
 }
 .note-input {
   width: 100%;
   box-sizing: border-box;
   padding: 9px 12px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
+  border-radius: var(--md-sys-shape-corner-small, 8px);
+  border: 1px solid var(--md-sys-color-outline, #e0e2e0);
   font-size: 13px;
-  background: #fff;
-  color: #0f172a;
-}
-.dark .note-input {
-  background: #0f172a;
-  border-color: #334155;
-  color: #f8fafc;
+  background: var(--md-sys-color-background, #ffffff);
+  color: var(--md-sys-color-on-surface, #1f1f1f);
 }
 </style>

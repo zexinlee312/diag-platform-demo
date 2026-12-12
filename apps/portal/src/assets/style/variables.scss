@@ -1,0 +1,156 @@
+// ============================================================================
+// Google Material 3 Design System — 公共 SCSS 变量与 Mixin
+// 参照上传项目 variables.scss 与 .agents/skills/material-3 规范
+// ============================================================================
+
+// 1. 颜色语义变量（映射至运行时 CSS Custom Properties，自动支持明暗模式切换）
+$color-primary: var(--md-sys-color-primary);
+$color-on-primary: var(--md-sys-color-on-primary);
+$color-primary-container: var(--md-sys-color-primary-container);
+$color-on-primary-container: var(--md-sys-color-on-primary-container);
+$color-accent: var(--md-sys-color-secondary);
+$color-on-accent: var(--md-sys-color-on-secondary);
+$color-secondary-container: var(--md-sys-color-secondary-container);
+$color-on-secondary-container: var(--md-sys-color-on-secondary-container);
+
+$color-background: var(--md-sys-color-background);
+$color-on-background: var(--md-sys-color-on-background);
+$color-surface: var(--md-sys-color-surface);
+$color-surface-container: var(--md-sys-color-surface-container);
+$color-surface-container-high: var(--md-sys-color-surface-container-high);
+$color-on-surface: var(--md-sys-color-on-surface);
+$color-on-surface-variant: var(--md-sys-color-on-surface-variant);
+
+$color-outline: var(--md-sys-color-outline);
+$color-outline-variant: var(--md-sys-color-outline-variant);
+
+$color-success: var(--m3-success);
+$color-on-success: var(--m3-on-success);
+$color-success-container: var(--m3-success-container);
+$color-on-success-container: var(--m3-on-success-container);
+
+$color-warning: var(--m3-warning);
+$color-warning-container: var(--m3-warning-container);
+$color-on-warning-container: var(--m3-on-warning-container);
+
+$color-error: var(--m3-error);
+$color-error-container: var(--m3-error-container);
+$color-on-error-container: var(--m3-on-error-container);
+
+// 2. 间距系统（4px / 8dp 基准栅格）
+$spacing-xs: 4px;
+$spacing-sm: 8px;
+$spacing-md: 12px;
+$spacing-lg: 16px;
+$spacing-xl: 20px;
+$spacing-2xl: 24px;
+
+// 3. 圆角系统（严格映射 MD3 Shape Tokens）
+$radius-xs: var(--md-sys-shape-corner-extra-small);
+$radius-sm: var(--md-sys-shape-corner-small);
+$radius-base: var(--md-sys-shape-corner-small);
+$radius-md: var(--md-sys-shape-corner-medium);
+$radius-lg: var(--md-sys-shape-corner-large);
+$radius-xl: var(--md-sys-shape-corner-extra-large);
+$radius-full: var(--md-sys-shape-corner-full);
+
+// 4. 字体栈（MD3 默认 Roboto）
+$font-family-base: 'Roboto', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+
+// 5. 阴影与表面层级
+$shadow-card: var(--m3-shadow-card);
+$shadow-elevated: var(--m3-shadow-elevated);
+
+// 6. 动效系统（对齐 Material Design 3 Motion 规范）
+$motion-duration-fast: 50ms;
+$motion-duration-exit: 140ms;
+$motion-duration-base: 250ms;
+$motion-duration-standard: 300ms;
+$motion-duration-slow: 500ms;
+$motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+$motion-easing-decelerate: cubic-bezier(0, 0, 0, 1);
+$motion-easing-accelerate: cubic-bezier(0.3, 0, 1, 1);
+
+// 7. 布局常量
+$sidebar-width: 240px;
+$sidebar-collapsed-width: 80px;
+$topbar-height: 60px;
+
+// ============================================================================
+// 常用 Mixin
+// ============================================================================
+
+@mixin flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@mixin flex-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
+}
+
+@mixin text-display-lg {
+  font-family: $font-family-base;
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 40px;
+}
+
+@mixin text-headline-md {
+  font-family: $font-family-base;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+@mixin text-title-md {
+  font-family: $font-family-base;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+@mixin text-body-md {
+  font-family: $font-family-base;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+@mixin text-body-sm {
+  font-family: $font-family-base;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+@mixin text-label-lg {
+  font-family: $font-family-base;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+@mixin text-label-md {
+  font-family: $font-family-base;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+@mixin text-label-sm {
+  font-family: $font-family-base;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}

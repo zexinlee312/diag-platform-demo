@@ -1,111 +1,108 @@
 /**
  * 模拟后端配置中心返回的「数据驱动菜单」Schema
- * 支持：
- * - 多级可折叠嵌套树 (type: 'group' | 'item')
- * - 图标名 / 远程 SVG URL
- * - 4 种交互行为 (open_tab | open_drawer | external_link | dispatch_command)
- * - 4 种应用运行时 (builtin | monorepo | wujie | iframe)
+ * 结合 Material 3 Navigation Drawer + Navigation Rail 规范：
+ * - shortTitle：收起态（80px Rail）下图标正下方的短标签
+ * - type: 'group' | 'item'，支持多级可折叠嵌套树
+ * - icon：支持图标名或远程图片/SVG URL
+ * - action：4 种交互行为 (open_tab | open_drawer | external_link | dispatch_command)
+ * - runtime：4 种运行模式 (builtin | monorepo | wujie | iframe)
  */
 export const DEFAULT_MOCK_MENU_PAYLOAD = {
-  version: '20261212.1',
+  version: '20261212.2',
   menus: [
     {
-      id: 'group-core',
-      type: 'group',
-      title: '核心诊断工具',
-      icon: 'sliders',
-      order: 10,
-      defaultExpanded: true,
-      children: [
-        {
-          id: 'overview',
-          type: 'item',
-          title: '应用中心概览',
-          subtitle: '数据驱动菜单架构',
-          icon: 'layout-dashboard',
-          order: 1,
-          visible: true,
-          action: {
-            type: 'open_tab',
-            keepAlive: true,
-          },
-          runtime: {
-            mode: 'builtin',
-            componentKey: 'overview',
-          },
-        },
-        {
-          id: 'tool-health',
-          type: 'item',
-          title: '节点健康体检',
-          subtitle: 'Vue 3 子包 (无独立端口)',
-          icon: 'heart-pulse',
-          badge: { text: 'NEW', tone: 'info' },
-          order: 2,
-          visible: true,
-          action: {
-            type: 'open_tab',
-            keepAlive: true,
-            defaultParams: { autoScan: '1' },
-          },
-          runtime: {
-            mode: 'monorepo',
-            componentKey: 'tool-health',
-          },
-        },
-        {
-          id: 'tool-log',
-          type: 'item',
-          title: '日志检索诊断',
-          subtitle: 'Vue 3 · port 5174',
-          icon: 'file-search',
-          order: 3,
-          visible: true,
-          action: {
-            type: 'open_tab',
-            keepAlive: true,
-          },
-          runtime: {
-            mode: 'wujie',
-            entry: '/micro/tool-log/',
-            preload: true,
-            syncRoute: false,
-          },
-        },
-        {
-          id: 'tool-metrics',
-          type: 'item',
-          title: '链路与指标诊断',
-          subtitle: 'React 18 · port 5175',
-          icon: 'git-branch',
-          order: 4,
-          visible: true,
-          action: {
-            type: 'open_tab',
-            keepAlive: true,
-          },
-          runtime: {
-            mode: 'wujie',
-            entry: '/micro/tool-metrics/',
-            preload: false,
-            syncRoute: false,
-          },
-        },
-      ],
+      id: 'overview',
+      type: 'item',
+      title: '应用中心概览',
+      shortTitle: '概览',
+      subtitle: 'M3 数据驱动架构',
+      icon: 'layout-dashboard',
+      order: 1,
+      visible: true,
+      action: {
+        type: 'open_tab',
+        keepAlive: true,
+      },
+      runtime: {
+        mode: 'builtin',
+        componentKey: 'overview',
+      },
+    },
+    {
+      id: 'tool-health',
+      type: 'item',
+      title: '节点健康体检',
+      shortTitle: '体检',
+      subtitle: 'Monorepo 子包 (懒加载)',
+      icon: 'heart-pulse',
+      badge: { text: 'NEW', tone: 'info' },
+      order: 2,
+      visible: true,
+      action: {
+        type: 'open_tab',
+        keepAlive: true,
+        defaultParams: { autoScan: '1' },
+      },
+      runtime: {
+        mode: 'monorepo',
+        componentKey: 'tool-health',
+      },
+    },
+    {
+      id: 'tool-log',
+      type: 'item',
+      title: '日志检索诊断',
+      shortTitle: '日志',
+      subtitle: 'Vue 3 · Wujie 微前端',
+      icon: 'file-search',
+      order: 3,
+      visible: true,
+      action: {
+        type: 'open_tab',
+        keepAlive: true,
+      },
+      runtime: {
+        mode: 'wujie',
+        entry: '/micro/tool-log/',
+        preload: true,
+        syncRoute: false,
+      },
+    },
+    {
+      id: 'tool-metrics',
+      type: 'item',
+      title: '链路与指标诊断',
+      shortTitle: '链路',
+      subtitle: 'React 18 · Wujie 微前端',
+      icon: 'git-branch',
+      order: 4,
+      visible: true,
+      action: {
+        type: 'open_tab',
+        keepAlive: true,
+      },
+      runtime: {
+        mode: 'wujie',
+        entry: '/micro/tool-metrics/',
+        preload: false,
+        syncRoute: false,
+      },
     },
     {
       id: 'group-ops',
       type: 'group',
-      title: '辅助排查与外部集成',
+      title: '运维与外部集成',
+      shortTitle: '集成',
       icon: 'folder',
-      order: 20,
+      order: 10,
       defaultExpanded: true,
       children: [
         {
           id: 'tool-terminal',
           type: 'item',
           title: 'Web 诊断终端',
-          subtitle: '默认右侧抽屉打开',
+          shortTitle: '终端',
+          subtitle: '右侧抽屉 · iframe',
           icon: 'terminal',
           badge: { text: '抽屉', tone: 'warn' },
           order: 1,
@@ -123,7 +120,8 @@ export const DEFAULT_MOCK_MENU_PAYLOAD = {
         {
           id: 'group-ops-sub',
           type: 'group',
-          title: '运维脚本与外链（二级折叠）',
+          title: '运维脚本与外链',
+          shortTitle: '脚本',
           icon: 'box',
           order: 2,
           defaultExpanded: true,
@@ -132,6 +130,7 @@ export const DEFAULT_MOCK_MENU_PAYLOAD = {
               id: 'cmd-snapshot',
               type: 'item',
               title: '一键采集节点快照',
+              shortTitle: '快照',
               subtitle: 'dispatch_command',
               icon: 'camera',
               order: 1,
@@ -146,6 +145,7 @@ export const DEFAULT_MOCK_MENU_PAYLOAD = {
               id: 'ext-runbook',
               type: 'item',
               title: '排障手册 (外链)',
+              shortTitle: '手册',
               subtitle: 'external_link + 变量插值',
               icon: 'external-link',
               order: 2,
@@ -167,11 +167,11 @@ let activeMenuPayload = structuredClone(DEFAULT_MOCK_MENU_PAYLOAD);
 
 /** 模拟 GET /api/portal/menus */
 export async function fetchPortalMenus() {
-  await new Promise((r) => setTimeout(r, 80));
+  await new Promise((r) => setTimeout(r, 60));
   return structuredClone(activeMenuPayload);
 }
 
-/** 模拟后台配置更新，返回新版本号 */
+/** 模拟后台配置更新 */
 export function updateMockMenus(nextMenus) {
   activeMenuPayload = {
     version: `mock-${Date.now()}`,
@@ -210,6 +210,35 @@ export function normalizeAndIndexMenus(nodes = []) {
   };
 }
 
+/** 从菜单树递归推导面包屑层级 */
+export function getBreadcrumbsById(tree = [], targetId) {
+  if (!targetId) return [];
+
+  function findPath(nodes, trail) {
+    for (const node of nodes) {
+      const nextTrail = [...trail, { id: node.id, title: node.title }];
+      if (node.id === targetId) return nextTrail;
+      if (node.children?.length) {
+        const found = findPath(node.children, nextTrail);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  return findPath(tree, []) || [];
+}
+
+/** 判断分组下是否有任意后代节点处于激活状态 */
+export function hasActiveDescendant(groupNode, activeIds) {
+  if (!groupNode?.children?.length) return false;
+  return groupNode.children.some((child) => {
+    if (activeIds.includes(child.id)) return true;
+    if (child.children?.length) return hasActiveDescendant(child, activeIds);
+    return false;
+  });
+}
+
 /** 安全替换 URL 中的上下文模板变量 {{cluster}} / {{node}} / {{timeRange}} */
 export function interpolateUrl(template, context = {}) {
   if (!template) return '';
@@ -219,7 +248,7 @@ export function interpolateUrl(template, context = {}) {
   });
 }
 
-/** 校验外链协议白名单，防止 javascript: 等 XSS */
+/** 校验外链协议白名单 */
 export function isSafeHttpUrl(url) {
   if (!url) return false;
   if (url.startsWith('/')) return true;
