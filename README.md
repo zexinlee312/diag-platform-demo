@@ -1,12 +1,16 @@
 # DiagHub · 统一诊断应用中心全栈打样工程 (`main` 分支)
 
-前后端同仓架构打样，演示 **Vue 3 TSX + Element Plus + Material Design 3 多前端混合架构** 与 **Python + FastAPI + PostgreSQL 微服务后端** 的完整闭环。
+前后端同仓架构打样，演示 **Vue 3 TSX + Element Plus + Material Design 3 多前端混合架构** 与 **Python + FastAPI + PostgreSQL 模块化单体后端** 的完整闭环。
+
+> **其他保留参考分支**：
+> * `feat/iframe-edition`：纯 iframe 前端接入方案（无微前端框架）
+> * `archive/microservices-backend`：FastAPI 多微服务拆分版后端（3 服务 + 3 独立数据库）
 
 ## 仓库目录结构
 
 ```text
 diag-platform-demo/
-├── docker-compose.yml              # 一键拉起 PostgreSQL 16（自动初始化 3 个独立库）
+├── docker-compose.yml              # 一键拉起 PostgreSQL 16（单库 diag_db）
 ├── nginx.conf.example              # 生产环境前后端同域网关路由示例
 ├── frontend/                       # pnpm Monorepo 前端工程
 │   ├── apps/
@@ -17,17 +21,17 @@ diag-platform-demo/
 │   └── packages/
 │       ├── diag-sdk/               # 统一跨应用通信 SDK
 │       └── tool-health/            # Monorepo 内部业务子包（懒加载 + KeepAlive）
-└── backend/                        # Python + FastAPI + PostgreSQL 微服务工程
-    ├── requirements.txt            # 本地开发统一 venv 依赖
-    ├── scripts/
-    │   ├── init-db.sql             # 初始化 portal_db / workspace_db / knowledge_db
-    │   └── dev.py                  # 跨平台一键并发启动 3 个 FastAPI 服务
-    ├── libs/
-    │   └── diag_common/            # 公共底座（统一 ApiResult、异常处理、Request-ID、鉴权依赖）
-    └── services/
-        ├── portal-service/         # [8001] 基础设施服务（PostgreSQL 持久化菜单树 + 上下文配置 + Alembic）
-        ├── workspace-service/      # [8002] 工作台服务（已搭建框架 + /api/workspace/hello 测试接口）
-        └── knowledge-service/      # [8003] 知识库服务（已搭建框架 + /api/knowledge/hello 测试接口）
+└── backend/                        # Python + FastAPI + PostgreSQL 模块化单体后端
+    ├── requirements.txt            # 单 venv 依赖清单
+    ├── .env.example
+    ├── alembic.ini & alembic/      # 统一数据库迁移管理
+    └── app/
+        ├── main.py                 # FastAPI 统一入口（port 8000）
+        ├── core/                   # 公共底座（config / database / ApiResult / 异常 / 鉴权 / Request-ID）
+        └── modules/                # 按业务领域高内聚分模块（表名按模块前缀隔离）
+            ├── portal/             # /api/portal/*    (PostgreSQL 持久化菜单树 + 上下文配置)
+            ├── workspace/          # /api/workspace/* (HelloWorld 测试接口，预留工作台与会话)
+            └── knowledge/          # /api/knowledge/* (HelloWorld 测试接口，预留知识库)
 ```
 
 ---
@@ -40,9 +44,9 @@ diag-platform-demo/
 docker compose up -d postgres
 ```
 
-> 自动初始化 3 个独立数据库：`portal_db`、`workspace_db`、`knowledge_db`（默认账号 `diag` / `diag_pass`，端口 `5432`）。
+> 默认数据库 `diag_db`，账号 `diag` / `diag_pass`，端口 `5432`。
 
-### 2. 启动后端微服务（Python `venv`）
+### 2. 启动后端模块化单体（Python `venv`）
 
 ```bash
 cd backend
@@ -55,17 +59,18 @@ python -m venv .venv
 
 pip install -r requirements.txt
 
-# 可选：手动执行 Alembic 数据库迁移（PortalService 启动时也会自动建表并写入默认种子数据）
-cd services/portal-service && alembic upgrade head && cd ../..
+# 可选：手动执行 Alembic 数据库迁移（应用启动时也会自动建表并写入默认种子数据）
+alembic upgrade head
 
-# 一键并发启动 3 个 FastAPI 微服务（8001 / 8002 / 8003）
-python scripts/dev.py
+# 单命令启动全部后端模块（Portal + Workspace + Knowledge）
+uvicorn app.main:app --reload --port 8000
 ```
 
-启动后可访问各服务 Swagger 文档与测试接口：
-* **PortalService**：`http://127.0.0.1:8001/api/portal/docs` · `GET /api/portal/menus` · `GET /api/portal/context/options`
-* **WorkspaceService**：`http://127.0.0.1:8002/api/workspace/docs` · `GET /api/workspace/hello`
-* **KnowledgeService**：`http://127.0.0.1:8003/api/knowledge/docs` · `GET /api/knowledge/hello`
+启动后访问统一 Swagger 接口文档：`http://127.0.0.1:8000/api/docs`
+* 健康检查：`GET /api/health`
+* Portal 模块：`GET /api/portal/menus`、`PUT /api/portal/menus/tree`、`POST /api/portal/menus/reset`、`GET /api/portal/context/options`
+* Workspace 模块：`GET /api/workspace/hello`
+* Knowledge 模块：`GET /api/knowledge/hello`
 
 ### 3. 启动前端多服务（pnpm）
 
@@ -75,4 +80,4 @@ pnpm install
 pnpm dev
 ```
 
-启动后访问统一入口 `http://localhost:5173`，主应用会自动通过同域代理连接 `PortalService` 读取与持久化 PostgreSQL 中的菜单配置。
+启动后访问统一入口 `http://localhost:5173`，主应用自动通过 `/api` 同域代理连接 FastAPI 模块化单体后端。

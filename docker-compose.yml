@@ -6,14 +6,13 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-diag}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-diag_pass}
-      POSTGRES_DB: ${POSTGRES_DB:-portal_db}
+      POSTGRES_DB: ${POSTGRES_DB:-diag_db}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - diag_pg_data:/var/lib/postgresql/data
-      - ./backend/scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U diag -d portal_db"]
+      test: ["CMD-SHELL", "pg_isready -U diag -d diag_db"]
       interval: 5s
       timeout: 3s
       retries: 10

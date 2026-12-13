@@ -38,17 +38,9 @@ export default defineConfig({
         changeOrigin: true,
         ws: true,
       },
-      // FastAPI 后端微服务同域代理
-      '/api/portal': {
-        target: 'http://127.0.0.1:8001',
-        changeOrigin: true,
-      },
-      '/api/workspace': {
-        target: 'http://127.0.0.1:8002',
-        changeOrigin: true,
-      },
-      '/api/knowledge': {
-        target: 'http://127.0.0.1:8003',
+      // FastAPI 模块化单体后端统一代理 (port 8000)
+      '/api': {
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
       },
     },

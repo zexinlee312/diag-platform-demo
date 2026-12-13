@@ -26,25 +26,16 @@ server {
         proxy_pass http://tool-terminal-frontend:80/embed/tool-terminal/;
     }
 
-    # ================= 后端微服务网关路由 =================
-    location /api/portal/ {
-        proxy_pass http://portal-service:8001/api/portal/;
+    # ================= 主应用模块化单体后端 =================
+    location /api/ {
+        proxy_pass http://diag-backend:8000/api/;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Request-ID $request_id;
     }
 
-    location /api/workspace/ {
-        proxy_pass http://workspace-service:8002/api/workspace/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Request-ID $request_id;
-    }
-
-    location /api/knowledge/ {
-        proxy_pass http://knowledge-service:8003/api/knowledge/;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Request-ID $request_id;
-    }
+    # ================= 外部重型诊断工具独立后端（按需扩展） =================
+    # location /api/tools/log/ {
+    #     proxy_pass http://tool-log-backend:8100/;
+    # }
 }
