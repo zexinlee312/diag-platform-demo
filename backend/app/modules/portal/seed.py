@@ -128,6 +128,41 @@ INITIAL_MENU_SEED: list[dict] = [
             "target": "_blank",
         },
     },
+    *[
+        {
+            "id": f"ext-tool-{idx + 1:02d}",
+            "parent_id": None,
+            "type": "item",
+            "title": title,
+            "short_title": short_title,
+            "subtitle": "外部集成工具 (外链)",
+            "icon": icon,
+            "sort_order": 20 + idx,
+            "visible": True,
+            "default_expanded": True,
+            "action": {
+                "type": "external_link",
+                "url": f"https://example.com/tools/{slug}?cluster={{{{cluster}}}}&node={{{{node}}}}",
+                "target": "_blank",
+            },
+        }
+        for idx, (slug, title, short_title, icon) in enumerate(
+            [
+                ("cluster-monitor", "集群监控大盘", "监控", "layout-dashboard"),
+                ("service-topology", "服务拓扑视图", "拓扑", "git-branch"),
+                ("alert-center", "告警规则中心", "告警", "heart-pulse"),
+                ("slow-sql", "慢 SQL 诊断台", "慢SQL", "file-search"),
+                ("jvm-profile", "内存与 GC 画像", "内存", "cpu"),
+                ("packet-probe", "网络丢包探测", "网络", "connection"),
+                ("storage-iops", "存储 IOPS 分析", "存储", "box"),
+                ("k8s-scheduler", "调度事件审计", "调度", "sliders"),
+                ("config-diff", "配置变更追踪", "变更", "camera"),
+                ("capacity-plan", "容量趋势评估", "容量", "terminal"),
+                ("traffic-replay", "压测流量回放", "压测", "external-link"),
+                ("audit-trail", "平台操作审计", "审计", "folder"),
+            ]
+        )
+    ],
 ]
 
 INITIAL_CONTEXT_SEED: list[dict] = [

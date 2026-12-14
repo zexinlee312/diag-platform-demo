@@ -135,6 +135,36 @@ export const DEFAULT_MOCK_MENU_PAYLOAD: MenuPayload = {
         },
       ],
     },
+    ...(
+      [
+        ['cluster-monitor', '集群监控大盘', '监控', 'layout-dashboard'],
+        ['service-topology', '服务拓扑视图', '拓扑', 'git-branch'],
+        ['alert-center', '告警规则中心', '告警', 'heart-pulse'],
+        ['slow-sql', '慢 SQL 诊断台', '慢SQL', 'file-search'],
+        ['jvm-profile', '内存与 GC 画像', '内存', 'cpu'],
+        ['packet-probe', '网络丢包探测', '网络', 'connection'],
+        ['storage-iops', '存储 IOPS 分析', '存储', 'box'],
+        ['k8s-scheduler', '调度事件审计', '调度', 'sliders'],
+        ['config-diff', '配置变更追踪', '变更', 'camera'],
+        ['capacity-plan', '容量趋势评估', '容量', 'terminal'],
+        ['traffic-replay', '压测流量回放', '压测', 'external-link'],
+        ['audit-trail', '平台操作审计', '审计', 'folder'],
+      ] as const
+    ).map(([slug, title, shortTitle, icon], idx): MenuNode => ({
+      id: `ext-tool-${String(idx + 1).padStart(2, '0')}`,
+      type: 'item',
+      title,
+      shortTitle,
+      subtitle: '外部集成工具 (外链)',
+      icon,
+      order: 20 + idx,
+      visible: true,
+      action: {
+        type: 'external_link',
+        url: `https://example.com/tools/${slug}?cluster={{cluster}}&node={{node}}`,
+        target: '_blank',
+      },
+    })),
   ],
 };
 
