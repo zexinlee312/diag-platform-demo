@@ -9,6 +9,7 @@ import {
 } from 'element-plus';
 import { Bell, Refresh, Setting, User } from '@element-plus/icons-vue';
 import { globalContext, toggleThemeMode } from '@/stores/useAppStore';
+import BrandHeader from './BrandHeader';
 import ContextFilters from './ContextFilters';
 import ThemeSwitch from './ThemeSwitch';
 import './TopBar.scss';
@@ -16,6 +17,7 @@ import './TopBar.scss';
 export default defineComponent({
   name: 'TopBar',
   props: {
+    menuVersion: { type: String, default: '' },
     aliveCount: { type: Number, default: 1 },
     maxAlive: { type: Number, default: 5 },
   },
@@ -34,7 +36,11 @@ export default defineComponent({
 
     return () => (
       <header class="pfdt-portal-topbar">
-        <ContextFilters />
+        <div class="pfdt-portal-topbar-left">
+          <BrandHeader menuVersion={props.menuVersion} />
+          <span class="pfdt-portal-topbar-divider" aria-hidden="true" />
+          <ContextFilters />
+        </div>
 
         <div class="pfdt-portal-topbar-actions">
           <ElTooltip content="重新拉取数据驱动菜单">

@@ -5,7 +5,6 @@ import { hasActiveDescendant } from '@/api/menu';
 import MenuIcon from '@/components/pure/MenuIcon/MenuIcon';
 import type { MenuNode } from '@/models/menu';
 import { sidebarCollapsed, toggleSidebarCollapsed } from '@/stores/useAppStore';
-import BrandHeader from './BrandHeader';
 import FloatingSubMenu from './FloatingSubMenu';
 import MenuTreeNode from './MenuTreeNode';
 import './SideNav.scss';
@@ -14,7 +13,6 @@ export default defineComponent({
   name: 'SideNav',
   props: {
     menuTree: { type: Array as PropType<MenuNode[]>, default: () => [] },
-    menuVersion: { type: String, default: '' },
     activeIds: { type: Array as PropType<string[]>, default: () => [] },
     expandedMap: { type: Object as PropType<Record<string, boolean>>, required: true },
   },
@@ -117,8 +115,6 @@ export default defineComponent({
           </ElTooltip>
 
           <div class="pfdt-portal-sidebar-inner">
-            <BrandHeader collapsed={collapsed} menuVersion={props.menuVersion} />
-
             <div class="pfdt-portal-nav-stage">
               {/* 展开态 Navigation Drawer */}
               <div

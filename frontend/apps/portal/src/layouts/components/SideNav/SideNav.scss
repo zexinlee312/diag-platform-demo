@@ -3,12 +3,12 @@
   z-index: 100;
   width: $sidebar-width;
   flex-shrink: 0;
-  height: 100vh;
+  height: 100%;
   background-color: $color-surface;
   border-right: 1px solid $color-outline-variant;
   display: flex;
   flex-direction: column;
-  padding: $spacing-lg 0;
+  padding: $spacing-md 0;
   transition: width $motion-duration-standard $motion-easing-standard;
 
   &--collapsed {
@@ -19,67 +19,9 @@
 .pfdt-portal-sidebar-inner {
   display: flex;
   flex-direction: column;
-  gap: $spacing-xl;
   width: 100%;
   height: 100%;
   min-height: 0;
-}
-
-// 品牌头：Logo 尺寸与左偏移恒定 (80 - 36) / 2 = 22px
-.pfdt-portal-brand-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 36px;
-  padding-left: 22px;
-  padding-right: $spacing-md;
-  overflow: hidden;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.pfdt-portal-brand-logo {
-  @include flex-center;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: $radius-sm;
-  background-color: $color-primary;
-  color: $color-on-primary;
-  @include text-label-lg;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.pfdt-portal-brand-name-wrap {
-  display: flex;
-  flex-direction: column;
-  opacity: 1;
-  transform: translateX(0);
-  transition:
-    opacity $motion-duration-base $motion-easing-decelerate 80ms,
-    transform $motion-duration-base $motion-easing-decelerate 80ms;
-
-  .pfdt-portal-sidebar--collapsed & {
-    opacity: 0;
-    transform: translateX(-8px);
-    pointer-events: none;
-    transition:
-      opacity $motion-duration-exit $motion-easing-accelerate 0ms,
-      transform $motion-duration-exit $motion-easing-accelerate 0ms;
-  }
-}
-
-.pfdt-portal-brand-name {
-  @include text-title-md;
-  color: $color-on-surface;
-  line-height: 20px;
-}
-
-.pfdt-portal-brand-version {
-  @include text-label-sm;
-  color: $color-on-surface-variant;
-  line-height: 14px;
 }
 
 // 停靠在右边缘的展开/收起按钮（Hover 侧边栏显现）
@@ -88,7 +30,7 @@
   @include focus-ring;
   position: absolute;
   right: -14px;
-  top: 20px;
+  top: 14px;
   z-index: 20;
   width: 28px;
   height: 28px;

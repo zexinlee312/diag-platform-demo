@@ -30,27 +30,27 @@ export default defineComponent({
 
     return () => (
       <div class="pfdt-portal-layout-root">
-        <SideNav
-          menuTree={menuTree.value}
+        <TopBar
           menuVersion={menuVersion.value}
-          activeIds={activeMenuIds.value}
-          expandedMap={expandedMap}
-          onToggleGroup={toggleGroupExpand}
-          onSelectMenu={(node) => void dispatchMenuAction(node)}
+          aliveCount={openTabs.value.length}
+          maxAlive={MAX_ALIVE_TABS}
+          onReloadMenus={() => void reloadMenus()}
           onOpenConfig={() => {
             showMenuConfigModal.value = true;
           }}
+          onResetMenus={handleResetMenus}
         />
 
-        <div class="pfdt-portal-workspace-column">
-          <TopBar
-            aliveCount={openTabs.value.length}
-            maxAlive={MAX_ALIVE_TABS}
-            onReloadMenus={() => void reloadMenus()}
+        <div class="pfdt-portal-body-shell">
+          <SideNav
+            menuTree={menuTree.value}
+            activeIds={activeMenuIds.value}
+            expandedMap={expandedMap}
+            onToggleGroup={toggleGroupExpand}
+            onSelectMenu={(node) => void dispatchMenuAction(node)}
             onOpenConfig={() => {
               showMenuConfigModal.value = true;
             }}
-            onResetMenus={handleResetMenus}
           />
 
           <main class="pfdt-portal-main-canvas">

@@ -1,13 +1,72 @@
 .pfdt-portal-topbar {
+  position: relative;
+  z-index: 120;
+  width: 100%;
   height: $topbar-height;
   flex-shrink: 0;
   background-color: $color-background;
   border-bottom: 1px solid $color-outline-variant;
-  padding: $spacing-sm $spacing-2xl;
+  padding: $spacing-sm $spacing-2xl $spacing-sm $spacing-lg;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: $spacing-lg;
+}
+
+.pfdt-portal-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: $spacing-lg;
+  min-width: 0;
+}
+
+.pfdt-portal-brand-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  overflow: hidden;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pfdt-portal-brand-logo {
+  @include flex-center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: $radius-sm;
+  background-color: $color-primary;
+  color: $color-on-primary;
+  @include text-label-lg;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.pfdt-portal-brand-name-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pfdt-portal-brand-name {
+  @include text-title-md;
+  font-weight: 600;
+  color: $color-on-surface;
+  line-height: 20px;
+}
+
+.pfdt-portal-brand-version {
+  @include text-label-sm;
+  color: $color-on-surface-variant;
+  line-height: 14px;
+}
+
+.pfdt-portal-topbar-divider {
+  width: 1px;
+  height: 20px;
+  background-color: $color-outline;
+  flex-shrink: 0;
 }
 
 .pfdt-portal-context-bar {
