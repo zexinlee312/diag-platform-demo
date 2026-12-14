@@ -149,6 +149,68 @@ export interface ToolClientOptions {
   rpcTimeoutMs?: number;
 }
 
+export interface DataTargetRef {
+  fileId: string;
+  fileName?: string;
+  format?: string;
+  sizeBytes?: number;
+  storageUri?: string;
+  checksum?: string;
+}
+
+export interface FocusSlice {
+  rowRange?: [number, number];
+  timeRange?: [string, string];
+  columns?: string[];
+  traceId?: string;
+  highlightKeys?: string[];
+}
+
+export interface FindingsSummary {
+  anomalyType?: string;
+  severity?: 'critical' | 'warning' | 'info';
+  summary?: string;
+  suspectSamples?: Array<Record<string, unknown>>;
+}
+
+export interface DiagHandoffContext {
+  target: DataTargetRef;
+  focus?: FocusSlice;
+  filters?: Record<string, unknown>;
+  findings?: FindingsSummary;
+  globalContext?: Record<string, string>;
+  extra?: Record<string, unknown>;
+}
+
+export interface HandoffRecord {
+  handoffId: string;
+  sourceToolId: string;
+  targetToolId: string;
+  fileId: string;
+  fileName?: string | null;
+  summary?: string | null;
+  context: DiagHandoffContext;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface HandoffOptions {
+  /** 强制走后端存证；默认包含 filters/findings 或载荷 > 1536B 时自动走 Claim-Check */
+  preferBackend?: boolean;
+  /** 存证后是否立即唤醒并跳转到目标工具（默认 true） */
+  autoNavigate?: boolean;
+  ttlSeconds?: number;
+  extraParams?: Record<string, string>;
+}
+
+export interface HandoffResult {
+  strategy: 'inline' | 'claim-check';
+  handoffId?: string;
+  fileId: string;
+  record?: HandoffRecord;
+}
+
 export interface ToolClient {
   readonly mode: RuntimeMode;
   readonly toolId: string;
@@ -160,6 +222,12 @@ export interface ToolClient {
   navigateToTool(targetToolId: string, params?: Record<string, string>): void;
   notify(level: NotifyLevel, message: string): void;
   openGlobalModal(title: string, content: string, meta?: Record<string, unknown>): void;
+  handoffToTool(
+    targetToolId: string,
+    context: DiagHandoffContext,
+    options?: HandoffOptions
+  ): Promise<HandoffResult>;
+  resolveHandoff(handoffId: string): Promise<HandoffRecord>;
   sendToTool<T = unknown>(
     targetToolId: string,
     event: string,
@@ -196,6 +264,13 @@ export interface PortalHubOptions {
   onPatchContext?: (partial: Partial<GlobalContext>) => GlobalContext;
   onConfirm?: (params: HostConfirmParams) => Promise<boolean>;
   onGetAccessToken?: (params?: { forceRefresh?: boolean }) => Promise<HostTokenResult>;
+  onCreateHandoff?: (params: {
+    sourceToolId: string;
+    targetToolId: string;
+    context: DiagHandoffContext;
+    ttlSeconds?: number;
+  }) => Promise<HandoffRecord>;
+  onGetHandoff?: (params: { handoffId: string }) => Promise<HandoffRecord>;
   onWakeUpTool?: (toolId: string) => void | Promise<void>;
   isToolAlive?: (toolId: string) => boolean;
 }

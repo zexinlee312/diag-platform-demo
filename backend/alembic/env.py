@@ -10,6 +10,7 @@ from app.core.database import Base
 
 # 导入所有模块的 ORM 模型，确保 Alembic 自动检测表结构
 import app.modules.portal.models  # noqa: F401
+import app.modules.workspace.models  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

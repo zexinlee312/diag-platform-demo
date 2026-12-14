@@ -65,6 +65,19 @@ erDiagram
         boolean enabled "是否启用"
     }
 
+    workspace_handoffs {
+        varchar(32) id PK "交接短句柄(如 hf_9a8b7c123456)"
+        varchar(64) source_tool_id "发起工具ID"
+        varchar(64) target_tool_id "目标工具ID"
+        varchar(128) file_id "关联数据文件ID"
+        varchar(256) file_name "文件名"
+        text summary "前置诊断结论摘要"
+        jsonb payload "完整分析上下文JSONB"
+        varchar(64) created_by "发起人ID"
+        timestamptz created_at "创建时间(UTC)"
+        timestamptz expires_at "过期时间(UTC)"
+    }
+
     portal_menus ||--o{ portal_menus : "parent_id 自关联树"
 ```
 
@@ -126,6 +139,25 @@ erDiagram
 
 ---
 
+### 3.4 `workspace_handoffs`（跨工具分析上下文交接快照表）
+
+对应 ORM 类：`app.modules.workspace.models.WorkspaceHandoff`
+
+| 字段名 | PostgreSQL 类型 | 约束 / 默认值 | 索引 | 说明 |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | `VARCHAR(32)` | `PRIMARY KEY` | PK | 交接短句柄（格式 `hf_<12位hex>`，供 URL / 前端句柄透传） |
+| `source_tool_id` | `VARCHAR(64)` | `NOT NULL` | `ix_workspace_handoffs_source_tool_id` | 发起交接的源工具 ID（如 `tool-inspector`） |
+| `target_tool_id` | `VARCHAR(64)` | `NOT NULL` | `ix_workspace_handoffs_target_tool_id` | 目标接收工具 ID（如 `tool-terminal`） |
+| `file_id` | `VARCHAR(128)` | `NOT NULL` | `ix_workspace_handoffs_file_id` | 关联底层分析数据文件唯一标识（不存文件本体） |
+| `file_name` | `VARCHAR(256)` | `NULL` | — | 数据文件展示名称 |
+| `summary` | `TEXT` | `NULL` | — | 前置分析结论文字摘要（冗余字段，便于历史列表直接检索展示） |
+| `payload` | `JSONB` | `NOT NULL` | — | 完整标准化分析上下文载荷（`target` / `focus` / `filters` / `findings` / `globalContext`） |
+| `created_by` | `VARCHAR(64)` | `NOT NULL` | `ix_workspace_handoffs_created_by` | 发起交接的操作用户 ID |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL`, default `now()` | — | 创建时间（UTC） |
+| `expires_at` | `TIMESTAMPTZ` | `NOT NULL` | `ix_workspace_handoffs_expires_at` | 过期失效时间（默认 7 天 TTL，超时后接口返回 `410`） |
+
+---
+
 ## 4. `JSONB` 字段内部契约规范
 
 ### 4.1 `portal_menus.badge`
@@ -136,7 +168,7 @@ erDiagram
   "tone": "info"
 }
 ```
-- `text`: `string`，角标文本（如 `"NEW"`、`"抽屉"`）。
+- `text`: `string`，角标文本（如 `"NEW"`、`"RPC"`）。
 - `tone`: `"info" | "warn"`，角标视觉语义色调，默认 `"info"`。
 
 ### 4.2 `portal_menus.action`
@@ -144,7 +176,7 @@ erDiagram
 | 字段 | 类型 | 适用 `type` | 说明 |
 | :--- | :--- | :--- | :--- |
 | `type` | `"open_tab" \| "open_drawer" \| "external_link" \| "dispatch_command"` | 全部 | 点击菜单执行的动作类型（默认 `open_tab`） |
-| `keepAlive` | `boolean` | `open_tab` | 是否保活（Wujie / Monorepo 容器切换不销毁状态） |
+| `keepAlive` | `boolean` | `open_tab` | 是否保活（切换页签不销毁状态） |
 | `defaultParams` | `Record<string, string>` | `open_tab` / `open_drawer` | 打开工具时透传的默认参数（如 `{"autoScan": "1"}`） |
 | `drawerWidth` | `string` | `open_drawer` | 右侧抽屉宽度（如 `"640px"`） |
 | `url` | `string` | `external_link` | 外部跳转地址，支持 `{{cluster}}` / `{{node}}` / `{{timeRange}}` 插值 |
@@ -156,12 +188,48 @@ erDiagram
 
 | 字段 | 类型 | 适用 `mode` | 说明 |
 | :--- | :--- | :--- | :--- |
-| `mode` | `"builtin" \| "monorepo" \| "wujie" \| "iframe"` | 全部 | 运行时承载模式 |
+| `mode` | `"builtin" \| "monorepo" \| "iframe"` | 全部 | 运行时承载模式 |
 | `componentKey` | `string` | `builtin` / `monorepo` | 基座本地映射组件 Key（如 `"overview"`、`"tool-health"`） |
-| `entry` | `string` | `wujie` / `iframe` | 子应用挂载入口（如 `"/micro/tool-log/"`、支持 `{{node}}` 插值） |
-| `preload` | `boolean` | `wujie` | 是否启用预加载 |
-| `syncRoute` | `boolean` | `wujie` | 是否将子应用路由同步至基座 URL |
+| `entry` | `string` | `iframe` | 子应用挂载入口（如 `"/embed/tool-inspector/?node={{node}}"`） |
 | `sandbox` | `string` | `iframe` | HTML `iframe` `sandbox` 属性（如 `"allow-scripts allow-same-origin allow-forms"`） |
+
+### 4.4 `workspace_handoffs.payload`
+
+```json
+{
+  "target": {
+    "fileId": "file_parquet_ev-1_20261214",
+    "fileName": "order-gateway_tr-98f2a1.parquet",
+    "format": "parquet",
+    "sizeBytes": 482344960,
+    "storageUri": "s3://diag-lake/prod-cn-east-01/order-gateway.parquet"
+  },
+  "focus": {
+    "rowRange": [1200, 1500],
+    "columns": ["timestamp", "upstream_addr", "pool_wait_ms", "status"],
+    "traceId": "tr-98f2a1",
+    "highlightKeys": ["order-gateway", "netstat"]
+  },
+  "filters": {
+    "cluster": "prod-cn-east-01",
+    "node": "node-k8s-worker-04",
+    "severity": "ERR"
+  },
+  "findings": {
+    "anomalyType": "order-gateway",
+    "severity": "critical",
+    "summary": "Upstream inventory-rpc 连接池耗尽 (3000ms 超时)",
+    "suspectSamples": [
+      { "row": 1204, "latencyMs": 3002 }
+    ]
+  },
+  "globalContext": {
+    "cluster": "prod-cn-east-01",
+    "node": "node-k8s-worker-04",
+    "timeRange": "15m"
+  }
+}
+```
 
 ---
 
@@ -170,19 +238,21 @@ erDiagram
 ### 5.1 Alembic 异步迁移
 
 - 配置文件：[alembic.ini](file:///home/antigravity/diag-platform-demo/backend/alembic.ini) 与异步环境引导 [alembic/env.py](file:///home/antigravity/diag-platform-demo/backend/alembic/env.py)。
-- 当前迁移版本：`0001_init_portal`（[0001_init_portal_tables.py](file:///home/antigravity/diag-platform-demo/backend/alembic/versions/0001_init_portal_tables.py)），负责创建 `portal_menus`、`portal_meta`、`portal_context_options` 及对应索引，支持完整 `upgrade()` 与 `downgrade()` 回滚。
+- 已落库迁移版本：
+  - `0001_init_portal`（[0001_init_portal_tables.py](file:///home/antigravity/diag-platform-demo/backend/alembic/versions/0001_init_portal_tables.py)）：创建 `portal_menus`、`portal_meta`、`portal_context_options`。
+  - `0002_workspace_handoffs`（[0002_add_workspace_handoffs.py](file:///home/antigravity/diag-platform-demo/backend/alembic/versions/0002_add_workspace_handoffs.py)）：创建 `workspace_handoffs` 表与 5 个查询/TTL 索引。
 - 常用命令：
   ```bash
   # 应用全部迁移到最新版本
   .venv/bin/alembic upgrade head
   # 新增 ORM 模型后自动生成迁移脚本
-  .venv/bin/alembic revision --autogenerate -m "add workspace tables"
+  .venv/bin/alembic revision --autogenerate -m "add knowledge tables"
   ```
 
 ### 5.2 应用启动幂等初始化（`seed_portal_data`）
 
 FastAPI 启动生命周期（[main.py](file:///home/antigravity/diag-platform-demo/backend/app/main.py) `lifespan`）会在确保表结构就绪后执行 [seed.py](file:///home/antigravity/diag-platform-demo/backend/app/modules/portal/seed.py) 中的 `seed_portal_data(db)`：
-1. 若 `portal_menus` 记录数为 `0`，写入 9 条默认演示节点（涵盖 `builtin`、`monorepo`、`wujie`、`iframe` 及三级嵌套分组与 `dispatch_command`/`external_link`），并在 `portal_meta` 写入初始版本号 `menu_version = "pg-1.0.0"`。
+1. 若 `portal_menus` 记录数为 `0`，写入默认演示节点（涵盖 `builtin`、`monorepo`、`iframe` 及三级嵌套分组与 `dispatch_command`/`external_link`），并在 `portal_meta` 写入初始版本号 `menu_version = "pg-1.0.0"`。
 2. 若 `portal_context_options` 记录数为 `0`，写入 3 个集群、3 个节点、3 个时间窗共 9 条默认上下文选项。
 3. 支持通过管理接口 `POST /api/portal/menus/reset` 随时将菜单树重置为 `INITIAL_MENU_SEED`。
 
@@ -192,14 +262,14 @@ FastAPI 启动生命周期（[main.py](file:///home/antigravity/diag-platform-de
 
 ### 6.1 核心数据读写事务
 
-| 操作 | 事务行为（`PortalRepository`） |
+| 操作 | 事务行为 |
 | :--- | :--- |
-| **菜单树加载** | `SELECT * FROM portal_menus ORDER BY sort_order ASC, id ASC` + 读取 `portal_meta('menu_version')` → 内存中按 `visible`、用户 `roles` 过滤并组装嵌套树（空分组自动隐藏，除非 `includeHidden=true`）。 |
-| **整树覆盖保存** | 服务层先校验无重复 `id` 并将树拍平为邻接表 → 同事务内 `DELETE FROM portal_menus` → 批量 `add_all` → 更新 `portal_meta.menu_version` → `commit()`。 |
-| **子树级联删除** | 读取全表构造邻接表 → DFS 收集目标节点及所有后代 ID → `DELETE FROM portal_menus WHERE id IN (...)` → 递增版本号 → `commit()`。 |
+| **菜单树加载**（`PortalRepository`） | `SELECT * FROM portal_menus ORDER BY sort_order ASC, id ASC` + 读取 `portal_meta('menu_version')` → 内存中按 `visible`、用户 `roles` 过滤并组装嵌套树（空分组自动隐藏，除非 `includeHidden=true`）。 |
+| **整树覆盖保存**（`PortalRepository`） | 服务层先校验无重复 `id` 并将树拍平为邻接表 → 同事务内 `DELETE FROM portal_menus` → 批量 `add_all` → 更新 `portal_meta.menu_version` → `commit()`。 |
+| **子树级联删除**（`PortalRepository`） | 读取全表构造邻接表 → DFS 收集目标节点及所有后代 ID → `DELETE FROM portal_menus WHERE id IN (...)` → 递增版本号 → `commit()`。 |
+| **分析交接存证与读取**（`WorkspaceRepository`） | 写入 `workspace_handoffs` 时生成 `hf_<12位hex>` 与 `expires_at`；读取时校验记录存在性及 `expires_at > now()`（过期抛出 `30410`）。 |
 
 ### 6.2 后续模块演进表前缀规划（预留）
 
-当前 `workspace` 与 `knowledge` 模块仅开放了 `/hello` 验证接口，尚未创建数据库表；后续迭代应遵循以下命名空间继续通过 Alembic 演进：
-- **Workspace 模块（`workspace_*`）**：如 `workspace_user_prefs`（用户快捷收藏/默认上下文）、`workspace_diag_tasks`（异步诊断快照指令执行记录与产物路径）。
-- **Knowledge 模块（`knowledge_*`）**：如 `knowledge_runbooks`（排障手册文档、关联工具 ID 与上下文 Tag，用于替换当前菜单中的占位外链 `https://example.com/runbook`）。
+- **Workspace 模块（`workspace_*`）**：在已有 `workspace_handoffs` 基础上，后续可扩展 `workspace_user_prefs`（用户快捷收藏/默认上下文）、`workspace_diag_tasks`（异步诊断快照指令执行记录与产物路径）及定时清理过期 `handoffs` 任务。
+- **Knowledge 模块（`knowledge_*`）**：当前仅开放 `/hello` 探针，后续可扩展 `knowledge_runbooks`（排障手册文档、关联工具 ID 与上下文 Tag，用于替换当前菜单中的占位外链 `https://example.com/runbook`）。

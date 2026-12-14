@@ -75,9 +75,14 @@ function renderEvents(): void {
       <td><b>${ev.service}</b><br/><span style="opacity:0.75">[${currentCtx.node}] ${ev.summary}</span></td>
       <td></td>
     `;
-    const btn = document.createElement('button');
-    btn.textContent = `唤醒终端执行 ${ev.suggestedCmd} →`;
-    btn.addEventListener('click', () => {
+    const actionWrap = document.createElement('div');
+    actionWrap.style.display = 'flex';
+    actionWrap.style.gap = '6px';
+    actionWrap.style.flexWrap = 'wrap';
+
+    const btnWake = document.createElement('button');
+    btnWake.textContent = `执行 ${ev.suggestedCmd}`;
+    btnWake.addEventListener('click', () => {
       client.sendToTool(
         'tool-terminal',
         'RUN_DIAG_CMD',
@@ -89,7 +94,61 @@ function renderEvents(): void {
       );
       client.notify('info', `已向 Web 终端发送跨 iframe 排查指令: ${ev.suggestedCmd}`);
     });
-    tr.lastElementChild?.appendChild(btn);
+
+    const btnHandoff = document.createElement('button');
+    btnHandoff.className = 'primary';
+    btnHandoff.textContent = '交接文件切片分析 (Handoff → B)';
+    btnHandoff.addEventListener('click', async () => {
+      rpcResultEl.textContent = '正在向 Workspace 后端存证分析上下文并移交至 Web 诊断终端...';
+      try {
+        const res = await client.handoffToTool(
+          'tool-terminal',
+          {
+            target: {
+              fileId: `file_parquet_${ev.id}_20261214`,
+              fileName: `${ev.service}_${ev.traceId}.parquet`,
+              format: 'parquet',
+              sizeBytes: 482344960,
+              storageUri: `s3://diag-lake/${currentCtx.cluster}/${ev.service}.parquet`,
+            },
+            focus: {
+              rowRange: [1200, 1500],
+              columns: ['timestamp', 'upstream_addr', 'pool_wait_ms', 'status'],
+              traceId: ev.traceId,
+              highlightKeys: [ev.service, ev.suggestedCmd],
+            },
+            filters: {
+              cluster: currentCtx.cluster,
+              node: currentCtx.node,
+              severity: ev.level.toUpperCase(),
+            },
+            findings: {
+              anomalyType: ev.service,
+              severity: ev.level === 'err' ? 'critical' : 'warning',
+              summary: ev.summary,
+              suspectSamples: [
+                { row: 1204, node: currentCtx.node, latencyMs: 3002, msg: ev.summary },
+                { row: 1389, node: currentCtx.node, latencyMs: 2840, msg: `suggested=${ev.suggestedCmd}` },
+              ],
+            },
+          },
+          { extraParams: { presetCmd: ev.suggestedCmd, from: 'tool-inspector' } }
+        );
+        rpcResultEl.textContent = JSON.stringify(res, null, 2);
+        appendCommLog(
+          `[Claim-Check 存证交接] handoffId=${res.handoffId} (strategy=${res.strategy}, fileId=${res.fileId}) → 已唤起 tool-terminal`
+        );
+        client.notify('success', `已生成分析交接句柄 ${res.handoffId} 并移交 Web 终端`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        rpcResultEl.textContent = `Handoff 失败: ${msg}`;
+        appendCommLog(`Handoff 失败: ${msg}`);
+      }
+    });
+
+    actionWrap.appendChild(btnHandoff);
+    actionWrap.appendChild(btnWake);
+    tr.lastElementChild?.appendChild(actionWrap);
     eventTbody.appendChild(tr);
   }
 }

@@ -9,6 +9,7 @@ import {
   resetPortalMenus,
   savePortalMenus,
 } from '@/api/menu';
+import { createWorkspaceHandoff, fetchWorkspaceHandoff } from '@/api/workspace';
 import type { MenuNode } from '@/models/menu';
 import type { GlobalModalPayload } from '@/models/portal';
 import { globalContext } from '@/stores/useAppStore';
@@ -33,6 +34,22 @@ const showMenuConfigModal = ref(false);
 let hub: PortalHub | null = null;
 let watchInitialized = false;
 
+function syncUrlDeepLink(toolId: string, handoffId?: string): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (toolId && toolId !== 'overview') {
+    url.searchParams.set('activeTool', toolId);
+  } else {
+    url.searchParams.delete('activeTool');
+  }
+  if (handoffId) {
+    url.searchParams.set('handoffId', handoffId);
+  } else if (!navParamsMap[toolId]?.handoffId) {
+    url.searchParams.delete('handoffId');
+  }
+  window.history.replaceState({}, '', url.toString());
+}
+
 function ensureHub(): PortalHub {
   if (!hub) {
     hub = initPortalHub({
@@ -42,6 +59,8 @@ function ensureHub(): PortalHub {
       onOpenModal: (payload) => {
         globalModal.value = payload;
       },
+      onCreateHandoff: (params) => createWorkspaceHandoff(params),
+      onGetHandoff: ({ handoffId }) => fetchWorkspaceHandoff(handoffId),
       onWakeUpTool: (toolId) => {
         const node = menuIndex.value.get(toolId);
         if (node) {
@@ -86,6 +105,7 @@ function ensureHub(): PortalHub {
       }
       if (nextId) {
         hub?.emitLifecycle(nextId, 'activated');
+        syncUrlDeepLink(nextId, navParamsMap[nextId]?.handoffId);
       }
     });
   }
@@ -160,6 +180,7 @@ export function openInTab(menuNode: MenuNode, params: Record<string, string> | n
 
   if (params) {
     ensureHub().pushNavParams(toolId, params);
+    syncUrlDeepLink(toolId, params.handoffId);
   }
 }
 
@@ -270,6 +291,16 @@ function applyLoadedPayload(payload: { version: string; menus: MenuNode[] }): vo
     if (first) {
       openTabs.value = [first];
       activeToolId.value = first.id;
+    }
+
+    if (typeof window !== 'undefined') {
+      const search = new URLSearchParams(window.location.search);
+      const deepTool = search.get('activeTool');
+      const deepHandoff = search.get('handoffId');
+      if (deepTool && index.has(deepTool)) {
+        const targetNode = index.get(deepTool)!;
+        void dispatchMenuAction(targetNode, deepHandoff ? { handoffId: deepHandoff } : null);
+      }
     }
   } else {
     openTabs.value = openTabs.value.map((tab) => index.get(tab.id) || tab);

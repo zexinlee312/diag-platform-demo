@@ -96,6 +96,34 @@
         font-family: inherit;
         font-size: 13px;
       }
+      .handoff-card {
+        display: none;
+        margin-bottom: 14px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #1e3a8a;
+        font-size: 12px;
+        line-height: 1.6;
+      }
+      body.dark .handoff-card {
+        background: #172554;
+        border-color: #1d4ed8;
+        color: #dbeafe;
+      }
+      .handoff-card pre {
+        margin: 8px 0 0 0;
+        padding: 8px 10px;
+        border-radius: 6px;
+        background: rgba(15, 23, 42, 0.08);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        white-space: pre-wrap;
+      }
+      body.dark .handoff-card pre {
+        background: rgba(0, 0, 0, 0.35);
+      }
     </style>
   </head>
   <body>
@@ -112,6 +140,8 @@
         <button id="btn-modal" class="primary">请求主应用弹出全局诊断弹窗</button>
       </div>
     </div>
+
+    <div id="handoff-card" class="handoff-card"></div>
 
     <div class="terminal">
       <div id="output" class="output"></div>

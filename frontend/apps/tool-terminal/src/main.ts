@@ -4,6 +4,7 @@ const client = createToolClient('tool-terminal');
 const outputEl = document.getElementById('output') as HTMLElement;
 const promptEl = document.getElementById('prompt') as HTMLElement;
 const ctxInfoEl = document.getElementById('ctx-info') as HTMLElement;
+const handoffCardEl = document.getElementById('handoff-card') as HTMLElement;
 const cmdInput = document.getElementById('cmd') as HTMLInputElement;
 const form = document.getElementById('cmd-form') as HTMLFormElement;
 
@@ -11,6 +12,8 @@ let currentCtx: GlobalContext = client.getContext();
 const startedAt = Date.now();
 let commandCount = 0;
 let lastCommand = '';
+let lastResolvedHandoffId = '';
+let lastCmdSignature = '';
 
 function appendLine(text: string): void {
   outputEl.textContent += (outputEl.textContent ? '\n' : '') + text;
@@ -73,10 +76,37 @@ client.onContextChange((ctx) => {
   ctxInfoEl.textContent = `集群: ${ctx.cluster} | 节点: ${ctx.node} | 通信通道: DiagEnvelope v2`;
 });
 
-client.onNavParams((params) => {
+client.onNavParams(async (params) => {
+  if (params.handoffId && params.handoffId !== lastResolvedHandoffId) {
+    lastResolvedHandoffId = params.handoffId;
+    try {
+      const record = await client.resolveHandoff(params.handoffId);
+      const { target, focus, findings, filters } = record.context;
+      const sizeMb = target.sizeBytes ? `${(target.sizeBytes / 1024 / 1024).toFixed(1)} MB` : '未知';
+      handoffCardEl.style.display = 'block';
+      handoffCardEl.innerHTML =
+        `<b>[Claim-Check 分析现场已从 PostgreSQL 还原]</b> ` +
+        `句柄: <code>${record.handoffId}</code> · 来源: <code>${record.sourceToolId}</code> · ` +
+        `文件: <code>${target.fileName || target.fileId}</code> (${sizeMb})` +
+        `<pre>${JSON.stringify({ target, focus, filters, findings }, null, 2)}</pre>`;
+      appendLine(
+        `\n[Claim-Check 还原成功] handoffId=${record.handoffId} | fileId=${record.fileId} | range=${JSON.stringify(
+          focus?.rowRange || []
+        )} | 结论=${findings?.summary || ''}`
+      );
+    } catch (err) {
+      appendLine(
+        `\n[Claim-Check 还原失败] ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }
   if (params.presetCmd) {
-    appendLine(`\n[收到来自 ${params.from || '平台'} 的联动参数命令]`);
-    runCommand(params.presetCmd);
+    const sig = `${params.handoffId || ''}:${params.presetCmd}`;
+    if (sig !== lastCmdSignature) {
+      lastCmdSignature = sig;
+      appendLine(`\n[收到来自 ${params.from || '平台'} 的联动参数命令]`);
+      runCommand(params.presetCmd);
+    }
   }
 });
 

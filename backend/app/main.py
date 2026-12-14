@@ -13,6 +13,7 @@ from app.core.telemetry import RequestIDMiddleware
 
 # 导入各业务模块 ORM 模型，确保注册到 Base.metadata
 import app.modules.portal.models  # noqa: F401
+import app.modules.workspace.models  # noqa: F401
 from app.modules.knowledge.router import router as knowledge_router
 from app.modules.portal.router import router as portal_router
 from app.modules.portal.seed import seed_portal_data

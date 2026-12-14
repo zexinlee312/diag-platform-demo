@@ -54,7 +54,7 @@
 | `0` | 全局成功 | `0` (`ok`) | `200` |
 | `10xxx` | Core 通用层 | `10422`（请求参数校验失败）、`10404`（路由不存在等 `10000 + status_code`） | `422` / `4xx` / `5xx` |
 | `20xxx` | Portal 模块 | `20001`（菜单配置存在重复 ID）、`20404`（目标菜单节点不存在） | `400` / `404` |
-| `30xxx` | Workspace 模块 | 预留分段 | — |
+| `30xxx` | Workspace 模块 | `30404`（分析交接上下文不存在）、`30410`（分析交接上下文已过期） | `404` / `410` |
 | `40xxx` | Knowledge 模块 | 预留分段 | — |
 
 ---
@@ -69,7 +69,10 @@
 | Portal | `POST` | `/api/portal/menus/reset` | 重置菜单为默认种子数据 | `CurrentUser` | 已实现 |
 | Portal | `DELETE` | `/api/portal/menus/{menu_id}` | 级联删除指定菜单节点及其后代 | `CurrentUser` | 已实现 |
 | Portal | `GET` | `/api/portal/context/options` | 获取顶栏全局诊断上下文字典 | 无 | 已实现 |
-| Workspace | `GET` | `/api/workspace/hello` | Workspace 模块连通性与用户透传测试 | `CurrentUser` | 骨架接口 |
+| Workspace | `GET` | `/api/workspace/hello` | Workspace 模块连通性与用户透传测试 | `CurrentUser` | 已实现 |
+| Workspace | `POST` | `/api/workspace/handoffs` | 创建跨工具分析上下文存证并返回 `handoffId` | `CurrentUser` | 已实现 |
+| Workspace | `GET` | `/api/workspace/handoffs` | 查询近期未过期的交接记录列表 | `CurrentUser` | 已实现 |
+| Workspace | `GET` | `/api/workspace/handoffs/{handoff_id}` | 根据 `handoffId` 拉取完整分析上下文 | `CurrentUser` | 已实现 |
 | Knowledge | `GET` | `/api/knowledge/hello` | Knowledge 模块连通性与用户透传测试 | `CurrentUser` | 骨架接口 |
 
 ---
@@ -304,12 +307,11 @@
 
 ---
 
-## 5. Workspace 与 Knowledge 预留模块接口（骨架）
+## 5. Workspace 跨应用分析交接与 Knowledge 模块接口
 
 ### 5.1 Workspace 模块连通性探针
 
 - **接口路径**：`GET /api/workspace/hello`（[workspace/router.py](file:///home/antigravity/diag-platform-demo/backend/app/modules/workspace/router.py)）
-- **当前定位**：验证 Modular Monolith 路由装配与 `get_current_user` 上下文透传；后续将扩展个人偏好配置、诊断会话与异步指令（如 `capture_snapshot`）执行接口。
 - **响应示例（200 OK）**：
   ```json
   {
@@ -326,7 +328,55 @@
   }
   ```
 
-### 5.2 Knowledge 模块连通性探针
+### 5.2 创建跨工具分析上下文存证（Claim-Check）
+
+- **接口路径**：`POST /api/workspace/handoffs`
+- **功能描述**：将源工具（子应用 A）提交的标准化五要素诊断分析上下文持久化到 `workspace_handoffs`（默认 7 天 TTL），返回短句柄 `handoffId` 供前端透传并同步 URL。
+- **Request Body 示例**：
+  ```json
+  {
+    "sourceToolId": "tool-inspector",
+    "targetToolId": "tool-terminal",
+    "ttlSeconds": 604800,
+    "context": {
+      "target": {
+        "fileId": "file_parquet_ev-1_20261214",
+        "fileName": "order-gateway_tr-98f2a1.parquet",
+        "format": "parquet",
+        "sizeBytes": 482344960,
+        "storageUri": "s3://diag-lake/prod-cn-east-01/order-gateway.parquet"
+      },
+      "focus": {
+        "rowRange": [1200, 1500],
+        "columns": ["timestamp", "upstream_addr", "pool_wait_ms", "status"],
+        "traceId": "tr-98f2a1",
+        "highlightKeys": ["order-gateway", "netstat"]
+      },
+      "filters": {
+        "cluster": "prod-cn-east-01",
+        "node": "node-k8s-worker-04",
+        "severity": "ERR"
+      },
+      "findings": {
+        "anomalyType": "order-gateway",
+        "severity": "critical",
+        "summary": "Upstream inventory-rpc 连接池耗尽 (3000ms 超时)",
+        "suspectSamples": [
+          { "row": 1204, "node": "node-k8s-worker-04", "latencyMs": 3002 }
+        ]
+      }
+    }
+  }
+  ```
+- **响应示例（200 OK）**：`data` 返回完整 `HandoffResponse`（含服务端生成的 `handoffId: "hf_..."`、`createdBy`、`createdAt`、`expiresAt`）。
+
+### 5.3 获取分析上下文快照
+
+- **接口路径**：`GET /api/workspace/handoffs/{handoff_id}`
+- **功能描述**：供目标工具（子应用 B）通过 `client.resolveHandoff(handoffId)` 还原完整分析现场；若句柄不存在返回 `404 (code: 30404)`，若超过 `expires_at` 返回 `410 (code: 30410)`。
+- **列表检索接口**：`GET /api/workspace/handoffs?limit=20` 返回近期未过期的交接记录。
+
+### 5.4 Knowledge 模块连通性探针（骨架）
 
 - **接口路径**：`GET /api/knowledge/hello`（[knowledge/router.py](file:///home/antigravity/diag-platform-demo/backend/app/modules/knowledge/router.py)）
 - **当前定位**：验证 Knowledge 模块路由挂载与用户身份透传；后续将扩展排障手册（Runbook）CRUD 与标签检索接口。

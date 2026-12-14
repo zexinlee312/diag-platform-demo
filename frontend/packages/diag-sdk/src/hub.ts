@@ -235,6 +235,38 @@ export function initPortalHub(options: PortalHubOptions): PortalHub {
         return;
       }
 
+      if (method === 'workspace.createHandoff') {
+        if (!options.onCreateHandoff) {
+          reply(undefined, { code: 501, message: '主应用未实现 onCreateHandoff 处理器' });
+          return;
+        }
+        const params = (req?.params || {}) as {
+          sourceToolId?: string;
+          targetToolId: string;
+          context: any;
+          ttlSeconds?: number;
+        };
+        const record = await options.onCreateHandoff({
+          sourceToolId: params.sourceToolId || replyToolId,
+          targetToolId: params.targetToolId,
+          context: params.context,
+          ttlSeconds: params.ttlSeconds,
+        });
+        reply(record);
+        return;
+      }
+
+      if (method === 'workspace.getHandoff') {
+        if (!options.onGetHandoff) {
+          reply(undefined, { code: 501, message: '主应用未实现 onGetHandoff 处理器' });
+          return;
+        }
+        const params = (req?.params || {}) as { handoffId: string };
+        const record = await options.onGetHandoff({ handoffId: params.handoffId });
+        reply(record);
+        return;
+      }
+
       reply(undefined, { code: 404, message: `未知 Host RPC 方法: ${method}` });
     } catch (err) {
       reply(undefined, {

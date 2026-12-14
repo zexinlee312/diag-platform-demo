@@ -7,7 +7,11 @@ import type { TransportAdapter } from './transports/base';
 import {
   MSG_TYPE,
   type DiagEnvelope,
+  type DiagHandoffContext,
   type GlobalContext,
+  type HandoffOptions,
+  type HandoffRecord,
+  type HandoffResult,
   type LifecyclePhase,
   type NotifyLevel,
   type RequestToolOptions,
@@ -224,7 +228,7 @@ export function createToolClient(toolId: string, options?: ToolClientOptions): T
     );
   });
 
-  return {
+  const client: ToolClient = {
     mode,
     toolId,
     getContext: () => ({ ...currentContext }),
@@ -283,6 +287,82 @@ export function createToolClient(toolId: string, options?: ToolClientOptions): T
           payload: { toolId, title, content, meta },
         })
       );
+    },
+
+    async handoffToTool(
+      targetToolId: string,
+      context: DiagHandoffContext,
+      options?: HandoffOptions
+    ): Promise<HandoffResult> {
+      const enriched: DiagHandoffContext = {
+        ...context,
+        globalContext: context.globalContext || { ...currentContext },
+      };
+      const serialized = JSON.stringify(enriched);
+      const useClaimCheck =
+        options?.preferBackend ??
+        (Boolean(
+          enriched.findings ||
+            enriched.filters ||
+            (enriched.focus?.highlightKeys && enriched.focus.highlightKeys.length > 0)
+        ) ||
+          serialized.length > 1536);
+
+      if (useClaimCheck) {
+        const record = await client.requestHost<
+          {
+            sourceToolId: string;
+            targetToolId: string;
+            context: DiagHandoffContext;
+            ttlSeconds?: number;
+          },
+          HandoffRecord
+        >('workspace.createHandoff', {
+          sourceToolId: toolId,
+          targetToolId,
+          context: enriched,
+          ttlSeconds: options?.ttlSeconds,
+        });
+
+        if (options?.autoNavigate !== false) {
+          client.navigateToTool(targetToolId, {
+            ...(options?.extraParams || {}),
+            handoffId: record.handoffId,
+            fileId: record.fileId,
+          });
+        }
+        return {
+          strategy: 'claim-check',
+          handoffId: record.handoffId,
+          fileId: record.fileId,
+          record,
+        };
+      }
+
+      const inlineParams: Record<string, string> = {
+        fileId: enriched.target.fileId,
+        ...(enriched.focus?.traceId ? { traceId: enriched.focus.traceId } : {}),
+        ...(enriched.focus?.rowRange
+          ? {
+              rowStart: String(enriched.focus.rowRange[0]),
+              rowEnd: String(enriched.focus.rowRange[1]),
+            }
+          : {}),
+        ...(options?.extraParams || {}),
+      };
+      if (options?.autoNavigate !== false) {
+        client.navigateToTool(targetToolId, inlineParams);
+      }
+      return {
+        strategy: 'inline',
+        fileId: enriched.target.fileId,
+      };
+    },
+
+    resolveHandoff(handoffId: string): Promise<HandoffRecord> {
+      return client.requestHost<{ handoffId: string }, HandoffRecord>('workspace.getHandoff', {
+        handoffId,
+      });
     },
 
     sendToTool<T = unknown>(
@@ -440,4 +520,6 @@ export function createToolClient(toolId: string, options?: ToolClientOptions): T
       transport.dispose();
     },
   };
+
+  return client;
 }

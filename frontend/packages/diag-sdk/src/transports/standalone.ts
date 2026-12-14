@@ -15,6 +15,7 @@ export class StandaloneTransport implements TransportAdapter {
   readonly mode = 'standalone' as const;
   private mockContext: GlobalContext = { ...DEFAULT_MOCK_CONTEXT };
   private readonly listeners = new Set<(envelope: DiagEnvelope) => void>();
+  private readonly mockHandoffs = new Map<string, Record<string, unknown>>();
 
   getInitialContext(): Partial<GlobalContext> {
     return this.mockContext;
@@ -76,6 +77,36 @@ export class StandaloneTransport implements TransportAdapter {
             payload: this.mockContext,
           })
         );
+      } else if (method === 'workspace.createHandoff') {
+        const p = (req?.params || {}) as {
+          sourceToolId?: string;
+          targetToolId?: string;
+          context?: { target?: { fileId?: string; fileName?: string }; findings?: { summary?: string } };
+        };
+        const id = `hf_local_${Date.now().toString(36)}`;
+        const nowIso = new Date().toISOString();
+        const rec = {
+          handoffId: id,
+          sourceToolId: p.sourceToolId || envelope.toolId,
+          targetToolId: p.targetToolId || 'unknown',
+          fileId: p.context?.target?.fileId || 'file_mock',
+          fileName: p.context?.target?.fileName || null,
+          summary: p.context?.findings?.summary || null,
+          context: p.context || {},
+          createdBy: this.mockContext.operator,
+          createdAt: nowIso,
+          expiresAt: new Date(Date.now() + 7 * 24 * 3600_000).toISOString(),
+        };
+        this.mockHandoffs.set(id, rec);
+        result = rec;
+      } else if (method === 'workspace.getHandoff') {
+        const p = (req?.params || {}) as { handoffId?: string };
+        const rec = p.handoffId ? this.mockHandoffs.get(p.handoffId) : undefined;
+        if (rec) {
+          result = rec;
+        } else {
+          error = { code: 404, message: `Standalone 模式未找到交接上下文: ${p.handoffId}` };
+        }
       } else {
         error = { code: 404, message: `Standalone 模式未实现 Host RPC: ${method}` };
       }
