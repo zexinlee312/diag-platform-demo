@@ -16,8 +16,8 @@ diag-platform-demo/
 ├── frontend/                       # pnpm Monorepo 前端工程
 │   ├── apps/
 │   │   ├── portal/                 # [5173] Vue 3 TSX + Element Plus + M3 主应用基座
-│   │   ├── tool-inspector/         # [5177] TypeScript 实时事件与抓包诊断台（iframe #1，Tab 接入）
-│   │   └── tool-terminal/          # [5176] TypeScript Web 诊断终端（iframe #2，抽屉/Tab 接入）
+│   │   ├── tool-inspector/         # [5177] TypeScript JSON 时序分析台 A（SVG 折线绘图 + 弹窗交接）
+│   │   └── tool-terminal/          # [5176] TypeScript JSON 分布分析台 B（阈值柱状绘图 + 上下文拉取）
 │   └── packages/
 │       ├── diag-sdk/               # @diag/sdk (TypeScript v2)：统一跨应用消息/RPC/PubSub SDK
 │       └── tool-health/            # @diag/tool-health：Monorepo 内部业务子包（懒加载 + KeepAlive）

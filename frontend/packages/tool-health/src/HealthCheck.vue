@@ -11,8 +11,8 @@
       <div class="banner-actions">
         <button class="btn-secondary" @click="openSummaryModal">生成体检报告弹窗</button>
         <button class="btn-secondary" @click="broadcastIncident">向双 iframe 广播异常</button>
-        <button class="btn-secondary" @click="wakeTerminalCheck">唤醒终端核查 dmesg</button>
-        <button class="btn-primary" @click="jumpToInspector">联动事件抓包台 (iframe#1) →</button>
+        <button class="btn-secondary" @click="jumpToAnalyzerB">联动分布分析台 B →</button>
+        <button class="btn-primary" @click="jumpToInspector">联动时序分析台 A →</button>
       </div>
     </div>
 
@@ -25,7 +25,7 @@
     </div>
 
     <div class="hint-box">
-      本工具以 <code>packages/tool-health</code> Monorepo 子包形式被基座异步懒加载（无独立端口、无沙箱开销），通过 <code>&lt;KeepAlive&gt;</code> 保活，同时使用统一 <code>@diag/sdk</code> (TS v2) 与两个独立 <code>iframe</code> 工具（事件抓包台、Web 终端）实时互通。
+      本工具以 <code>packages/tool-health</code> Monorepo 子包形式被基座异步懒加载（无独立端口、无沙箱开销），通过 <code>&lt;KeepAlive&gt;</code> 保活，同时使用统一 <code>@diag/sdk</code> (TS v2) 与两个独立 <code>iframe</code> JSON 分析工具（分析台 A、分析台 B）实时互通。
     </div>
 
     <div class="check-grid">
@@ -99,7 +99,7 @@ const checklist = reactive([
     title: '内核 nf_conntrack 连接追踪表',
     status: 'err',
     statusText: '告警 (96.8%)',
-    detail: '检测到丢包风险，建议联动事件抓包台或终端核查连接状态',
+    detail: '检测到丢包风险，建议联动时序或分布分析台核查异常尖峰',
     checked: false,
   },
 ]);
@@ -109,7 +109,7 @@ function jumpToInspector() {
     from: 'tool-health',
     focus: 'conntrack',
   });
-  client.notify('info', `已从 Monorepo 体检工具联动跳转至事件抓包台 (${ctx.value.node})`);
+  client.notify('info', `已从 Monorepo 体检工具联动跳转至 JSON 时序分析台 A (${ctx.value.node})`);
 }
 
 function broadcastIncident() {
@@ -124,14 +124,12 @@ function broadcastIncident() {
   client.notify('warning', `已向全部 iframe 工具广播 conntrack 告警 (${ctx.value.node})`);
 }
 
-function wakeTerminalCheck() {
-  client.sendToTool(
-    'tool-terminal',
-    'RUN_DIAG_CMD',
-    { cmd: 'dmesg', traceId: 'tr-health-01', from: 'tool-health' },
-    { deliverMode: 'wake_up' }
-  );
-  client.notify('success', `已唤醒 iframe Web 终端执行 dmesg 核查`);
+function jumpToAnalyzerB() {
+  client.navigateToTool('tool-terminal', {
+    from: 'tool-health',
+    focus: 'conntrack',
+  });
+  client.notify('success', `已联动跳转至 JSON 分布分析台 B`);
 }
 
 function openSummaryModal() {

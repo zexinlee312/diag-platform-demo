@@ -149,13 +149,13 @@ packages/diag-sdk/src/
 4. **跨容器 Pub/Sub 广播与黏性保留（`publish` / `subscribe`）**：
    - 支持 `publish(topic, data, { retain: true })`。当 `tool-inspector`、`tool-terminal` 或 `tool-health` 任一端发布 `diag:incident` 告警时，不仅全部在线工具实时收到广播，**后续才被懒加载/新打开的 Monorepo 模块或 iframe 也能在订阅时立即收到最近一次保留告警**。
 
-### 5.3 数据分析场景交接协议（Claim-Check 存证模式）
+### 5.3 数据分析场景交接协议（弹窗确认 + 直调后端存证 + Portal 切页）
 
-面向「子应用 A 分析文件发现异常 → 唤起子应用 B 深度分析」的核心场景，平台采用 **前端传指令与短句柄 + Workspace 后端存证上下文** 的混合通信方案（`client.handoffToTool` / `client.resolveHandoff`）：
+面向「子应用 A 分析 JSON 文件绘图发现异常 → 弹窗编辑环境与切片上下文 → 唤起子应用 B 渲染分析」的核心场景，平台采用 **子应用直调后端存取上下文 + Portal 只负责菜单切页与 URL 同步** 的轻量混合方案：
 
 - **分级传输策略**：
   - **L1 轻量索引级（无复杂筛选与结论，载荷 < 1.5KB）**：仅传递 `fileId` / 行号区间等参数，直接走前端 `navigateToTool` 唤起目标工具。
-  - **L2 复杂分析现场级（含筛选条件/异常结论/样本预览，或需刷新分享）**：由 `@diag/sdk` 自动调用 Host RPC `workspace.createHandoff` 存证至 PostgreSQL 换取短句柄 `handoffId`，再由主应用唤醒 B 并同步 `?activeTool=...&handoffId=...` 至浏览器地址栏。
+  - **L2 复杂分析现场级（弹窗配置环境参数、阈值、筛选条件与样本切片）**：A 直接调用 `POST /api/workspace/handoffs` 将完整上下文写入 PostgreSQL 换取短句柄 `handoffId`，随后通知主应用 `navigateToTool(targetToolId, { handoffId })` 切页并同步 `?activeTool=...&handoffId=...`；B 通过 `handoffId` 直接调用 `GET /api/workspace/handoffs/{handoffId}` 还原并呈现在页面上、依据环境阈值绘制分布图表。*(若未来存在无法直连后端的跨域第三方 iframe，也可无缝回退走 `client.handoffToTool` / `resolveHandoff` 由 PortalHost 代发。)*
   - **L3 原始大文件（MB ~ GB 级）**：严禁流经前端 `postMessage`，文件统一落在对象存储/后端，跨应用只传 `fileId` 句柄。
 
 - **标准化诊断分析上下文五要素（`DiagHandoffContext`）**：
@@ -164,28 +164,28 @@ packages/diag-sdk/src/
 | :--- | :--- | :--- |
 | **① 数据定位引用 (`target`)** | `fileId`, `fileName`, `format`, `sizeBytes`, `storageUri`, `checksum` | 明确目标数据文件身份与存储位置（绝不内联文件本体） |
 | **② 切片与定位锚点 (`focus`)** | `rowRange`, `timeRange`, `columns`, `traceId`, `highlightKeys` | 指示 B 打开后第一时间聚焦的行/列/时间段/关键字 |
-| **③ 筛选与视图条件 (`filters`)** | `cluster`, `node`, `severity`, 结构化过滤条件 | 让 B 继承 A 已经圈选好的过滤视角 |
-| **④ 前置诊断结论 (`findings`)** | `anomalyType`, `severity`, `summary`, `suspectSamples`（≤50 条代表样本） | 展示 A 的初步结论与摘要样本，避免 B 盲扫全量文件 |
-| **⑤ 溯源与环境 (`globalContext`)** | `sourceToolId`, `targetToolId`, `createdBy`, `expiresAt`, `cluster/node` | 保证全链路审计、TTL 过期控制与环境一致性 |
+| **③ 筛选与视图条件 (`filters`)** | `cluster`, `node`, `baselineThreshold`, 结构化过滤条件 | 让 B 继承 A 已经圈选好的过滤视角 |
+| **④ 前置诊断结论 (`findings`)** | `anomalyType`, `severity`, `summary`, `suspectSamples`（≤500 条样本） | 展示 A 的初步结论与切片样本，避免 B 盲扫全量文件 |
+| **⑤ 环境与溯源 (`globalContext` / `extra.environment`)** | `cluster`, `node`, `envTag`, `samplingRateHz`, `baselineThreshold`, `unit` | B 渲染图表所依赖的采样率、告警基线、单位等环境信息 |
 
 - **端到端交互时序**：
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant A as 子应用 A
-    participant Hub as 主应用 PortalHub
+    participant A as JSON 分析台 A
     participant API as 后端 Workspace
-    participant B as 子应用 B
+    participant Portal as 主应用 Portal
+    participant B as JSON 分析台 B
 
-    A->>Hub: handoffToTool("tool-b", DiagHandoffContext)
-    Hub->>API: POST /api/workspace/handoffs
-    API-->>Hub: 返回短句柄 handoffId (PostgreSQL + TTL)
-    Hub->>B: 打开/切换 Tab 并写入 URL (?activeTool & handoffId)
-    B->>Hub: BRIDGE_READY 握手并调用 resolveHandoff(handoffId)
-    Hub->>API: GET /api/workspace/handoffs/{handoffId}
-    API-->>B: 返回完整分析现场 (target + focus + filters + findings)
-    A<<-->>B: 后续细粒度联动走 @diag/sdk RPC / PubSub
+    A->>A: 弹窗编辑环境信息/阈值/切片上下文
+    A->>API: POST /api/workspace/handoffs (直调保存)
+    API-->>A: 返回上下文句柄 handoffId
+    A->>Portal: navigateToTool("tool-terminal", { handoffId })
+    Portal->>B: 打开页签并写入 URL (?activeTool & handoffId)
+    B->>API: GET /api/workspace/handoffs/{handoffId} (直调拉取)
+    API-->>B: 返回完整上下文 (环境信息 + JSON 样本)
+    B->>B: 页面呈现环境上下文并按阈值绘制柱状分布图
 ```
 
 ---

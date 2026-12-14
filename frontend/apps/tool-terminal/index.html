@@ -3,20 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Web 诊断终端 (iframe 独立服务)</title>
+    <title>JSON 分布分析台 B (iframe)</title>
     <style>
       * { box-sizing: border-box; }
       body {
         margin: 0;
         padding: 20px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        background: #f8fafc;
-        color: #0f172a;
+        font-family: 'Roboto', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+        background: #ffffff;
+        color: #1f1f1f;
       }
-      body.dark {
-        background: #0f172a;
-        color: #e2e8f0;
-      }
+      body.dark { background: #1e1f20; color: #e3e3e3; }
       .banner {
         display: flex;
         justify-content: space-between;
@@ -24,131 +21,348 @@
         flex-wrap: wrap;
         gap: 10px;
         padding: 12px 16px;
-        border-radius: 10px;
-        background: #fff;
-        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #f8f9fa;
+        border: 1px solid #e0e2e0;
         margin-bottom: 14px;
       }
-      body.dark .banner {
-        background: #1e293b;
-        border-color: #334155;
-      }
+      body.dark .banner { background: #282a2c; border-color: #444746; }
       .tag {
-        background: #fef3c7;
-        color: #b45309;
-        border: 1px solid #fde68a;
+        background: #e8def8;
+        color: #1d192b;
         font-size: 12px;
         font-weight: 600;
-        padding: 3px 9px;
-        border-radius: 999px;
+        padding: 3px 10px;
+        border-radius: 9999px;
       }
-      .actions {
+      body.dark .tag { background: #4a4458; color: #e8def8; }
+      .pill {
+        font-size: 12px;
+        padding: 3px 10px;
+        border-radius: 8px;
+        background: #f3f5f6;
+        color: #444746;
+      }
+      body.dark .pill { background: #333538; color: #c4c7c5; }
+      .toolbar, .actions {
         display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      select, input[type="text"], input[type="number"], textarea {
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid #e0e2e0;
+        background: #ffffff;
+        color: #1f1f1f;
+        font-size: 12px;
+        font-family: inherit;
+      }
+      body.dark select, body.dark input[type="text"], body.dark input[type="number"], body.dark textarea {
+        background: #131314;
+        border-color: #444746;
+        color: #e3e3e3;
+      }
+      button, .file-label {
+        padding: 7px 14px;
+        border-radius: 9999px;
+        border: 1px solid #e0e2e0;
+        background: #ffffff;
+        color: #1f1f1f;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      body.dark button, body.dark .file-label {
+        background: #282a2c;
+        border-color: #444746;
+        color: #e3e3e3;
+      }
+      button.primary {
+        background: #0b57d0;
+        border-color: #0b57d0;
+        color: #ffffff;
+      }
+      body.dark button.primary {
+        background: #a8c7fa;
+        border-color: #a8c7fa;
+        color: #062e6f;
+      }
+      .context-panel {
+        display: none;
+        margin-bottom: 14px;
+        padding: 14px 16px;
+        border-radius: 12px;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        color: #041e49;
+      }
+      body.dark .context-panel {
+        background: #0842a0;
+        border-color: #3b7ae0;
+        color: #d3e3fd;
+      }
+      .context-panel.visible { display: block; }
+      .ctx-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .ctx-item {
+        background: rgba(255, 255, 255, 0.72);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      body.dark .ctx-item { background: rgba(19, 19, 20, 0.45); }
+      .ctx-k { font-size: 11px; opacity: 0.75; }
+      .ctx-v { font-weight: 600; margin-top: 2px; word-break: break-all; }
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      @media (max-width: 780px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+      .stat-card, .card {
+        background: #f8f9fa;
+        border: 1px solid #e0e2e0;
+        border-radius: 12px;
+        padding: 14px;
+      }
+      body.dark .stat-card, body.dark .card {
+        background: #282a2c;
+        border-color: #444746;
+      }
+      .stat-label { font-size: 11px; color: #444746; margin-bottom: 4px; }
+      body.dark .stat-label { color: #c4c7c5; }
+      .stat-value { font-size: 20px; font-weight: 600; }
+      .stat-value.warn { color: #b3261e; }
+      body.dark .stat-value.warn { color: #f2b8b5; }
+      .main-grid {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
         gap: 8px;
         flex-wrap: wrap;
       }
-      button {
-        padding: 7px 12px;
-        border-radius: 7px;
-        border: 1px solid #cbd5e1;
-        background: #fff;
-        color: #1e293b;
-        cursor: pointer;
-        font-size: 12px;
-      }
-      button.primary {
-        background: #0f766e;
-        border-color: #0f766e;
-        color: #fff;
-      }
-      .terminal {
-        background: #0b1120;
-        color: #e2e8f0;
+      .card-title { font-size: 13px; font-weight: 600; margin: 0; }
+      .chart-wrap {
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e0e2e0;
         border-radius: 10px;
-        padding: 16px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 13px;
-        line-height: 1.6;
-        min-height: 300px;
-        border: 1px solid #1e293b;
+        padding: 10px;
       }
-      .output {
-        white-space: pre-wrap;
-        margin-bottom: 12px;
-        max-height: 320px;
-        overflow-y: auto;
-      }
-      .prompt-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .prompt-label {
-        color: #34d399;
-        white-space: nowrap;
-      }
-      input#cmd {
-        flex: 1;
-        background: transparent;
-        border: none;
-        outline: none;
-        color: #f8fafc;
-        font-family: inherit;
-        font-size: 13px;
-      }
-      .handoff-card {
-        display: none;
-        margin-bottom: 14px;
-        padding: 12px 16px;
-        border-radius: 10px;
-        background: #eff6ff;
-        border: 1px solid #bfdbfe;
-        color: #1e3a8a;
-        font-size: 12px;
-        line-height: 1.6;
-      }
-      body.dark .handoff-card {
-        background: #172554;
-        border-color: #1d4ed8;
-        color: #dbeafe;
-      }
-      .handoff-card pre {
-        margin: 8px 0 0 0;
-        padding: 8px 10px;
-        border-radius: 6px;
-        background: rgba(15, 23, 42, 0.08);
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      body.dark .chart-wrap { background: #131314; border-color: #444746; }
+      .chart-tooltip {
         font-size: 11px;
-        white-space: pre-wrap;
+        color: #444746;
+        margin-top: 6px;
+        min-height: 16px;
       }
-      body.dark .handoff-card pre {
-        background: rgba(0, 0, 0, 0.35);
+      body.dark .chart-tooltip { color: #c4c7c5; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td {
+        text-align: left;
+        padding: 8px;
+        border-bottom: 1px solid #e0e2e0;
       }
+      body.dark th, body.dark td { border-color: #444746; }
+      .badge-err {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        background: #fce8e6;
+        color: #8c1d18;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      body.dark .badge-err { background: #8c1d18; color: #f9dedc; }
+      .badge-ok {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        background: #e6f4ea;
+        color: #0d652d;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      body.dark .badge-ok { background: #0f5223; color: #c4eed0; }
+      .status-bar {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #f3f5f6;
+        border: 1px solid #e0e2e0;
+      }
+      body.dark .status-bar { background: #131314; border-color: #444746; }
+      .modal-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        align-items: center;
+        justify-content: center;
+        z-index: 999;
+        padding: 16px;
+      }
+      .modal-backdrop.open { display: flex; }
+      .modal-panel {
+        width: 100%;
+        max-width: 580px;
+        max-height: 90vh;
+        overflow-y: auto;
+        background: #ffffff;
+        color: #1f1f1f;
+        border-radius: 16px;
+        border: 1px solid #e0e2e0;
+        padding: 20px;
+      }
+      body.dark .modal-panel {
+        background: #282a2c;
+        color: #e3e3e3;
+        border-color: #444746;
+      }
+      .modal-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+      .field.full { grid-column: 1 / -1; }
+      .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     </style>
   </head>
   <body>
     <div class="banner">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="tag">TypeScript · iframe #2</span>
-        <span id="ctx-info" style="font-size:12px;color:#64748b">等待上下文...</span>
+      <div class="toolbar">
+        <span class="tag">JSON 分布分析台 B · iframe</span>
+        <span id="ctx-info" class="pill">等待上下文...</span>
       </div>
       <div class="actions">
-        <button id="btn-top">执行 top</button>
-        <button id="btn-netstat">执行 netstat</button>
-        <button id="btn-rpc-inspector">RPC 查询事件台 (iframe ↔ iframe)</button>
-        <button id="btn-pub-alert">Pub/Sub 广播终端告警</button>
-        <button id="btn-modal" class="primary">请求主应用弹出全局诊断弹窗</button>
+        <input id="input-handoff-id" type="text" placeholder="输入上下文ID (hf_...)" style="width: 160px" />
+        <button id="btn-fetch-handoff">按 ID 拉取后端上下文</button>
+        <select id="preset-select" title="独立切换内置 JSON"></select>
+        <label class="file-label">
+          上传 .json 文件
+          <input id="file-input" type="file" accept=".json,application/json" style="display: none" />
+        </label>
+        <button id="btn-open-handoff" class="primary">调用 A 复核 (弹窗传上下文) →</button>
       </div>
     </div>
 
-    <div id="handoff-card" class="handoff-card"></div>
+    <!-- 展示从主应用后端接口拉取到的完整上下文（环境信息 + 切片 + 结论） -->
+    <div id="context-panel" class="context-panel">
+      <div class="card-head" style="margin-bottom: 4px">
+        <b id="cp-header">已通过上下文 ID 从主应用后端拉取完整分析上下文</b>
+        <span id="cp-ttl" class="pill">-</span>
+      </div>
+      <div id="cp-summary" style="font-size: 12px"></div>
+      <div id="cp-grid" class="ctx-grid"></div>
+    </div>
 
-    <div class="terminal">
-      <div id="output" class="output"></div>
-      <form id="cmd-form" class="prompt-row">
-        <span id="prompt" class="prompt-label">root@node:~$</span>
-        <input id="cmd" placeholder="输入命令 (help / top / netstat / dmesg / clear) 回车执行..." autocomplete="off" />
-      </form>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">分析目标 & 样本点数</div>
+        <div id="stat-count" class="stat-value">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">当前环境阈值</div>
+        <div id="stat-threshold" class="stat-value">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">P95 分位估值</div>
+        <div id="stat-p95" class="stat-value">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">超阈值占比</div>
+        <div id="stat-ratio" class="stat-value warn">-</div>
+      </div>
+    </div>
+
+    <div class="main-grid">
+      <div class="card">
+        <div class="card-head">
+          <h3 id="chart-title" class="card-title">JSON 阈值分布柱状图（红色柱代表超过环境基线）</h3>
+          <span id="env-pill" class="pill">采样率: -</span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="bar-chart" viewBox="0 0 680 250" style="width: 100%; height: auto; display: block"></svg>
+          <div id="chart-tooltip" class="chart-tooltip">悬停柱条可查看该点数值、时间标签及与基线阈值的差值</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">样本切片明细与超限判定</h3>
+        </div>
+        <div style="max-height: 270px; overflow-y: auto">
+          <table>
+            <thead>
+              <tr>
+                <th>点位</th>
+                <th>数值</th>
+                <th>基线判定</th>
+              </tr>
+            </thead>
+            <tbody id="sample-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div id="status-bar" class="status-bar">就绪：支持直接上传 JSON 分析绘图，或接收其他子应用传递的 handoffId 拉取后端上下文并依环境阈值渲染。</div>
+
+    <!-- 反向弹窗调用 A -->
+    <div id="handoff-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="modal-panel">
+        <div class="card-head">
+          <h3 class="card-title" style="font-size: 16px">回传上下文并调用子应用 A 时序复核</h3>
+          <button id="btn-close-modal" style="padding: 4px 10px">关闭</button>
+        </div>
+        <div class="modal-grid">
+          <div class="field">
+            <label>目标子应用</label>
+            <input type="text" value="JSON 时序分析台 A (tool-inspector)" disabled />
+          </div>
+          <div class="field">
+            <label for="m-filename">文件名</label>
+            <input id="m-filename" type="text" />
+          </div>
+          <div class="field">
+            <label for="m-env-tag">环境标签</label>
+            <input id="m-env-tag" type="text" />
+          </div>
+          <div class="field">
+            <label for="m-threshold">调整后基线阈值</label>
+            <input id="m-threshold" type="number" step="any" />
+          </div>
+          <div class="field full">
+            <label for="m-summary">分布分析复核结论</label>
+            <textarea id="m-summary" rows="2"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-cancel-modal">取消</button>
+          <button id="btn-submit-handoff" class="primary">保存上下文至后端并跳转 A →</button>
+        </div>
+      </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

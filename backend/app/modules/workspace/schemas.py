@@ -29,7 +29,7 @@ class FindingsSummarySchema(BaseModel):
     anomalyType: str | None = None
     severity: Literal["critical", "warning", "info"] = "info"
     summary: str | None = None
-    suspectSamples: list[dict[str, Any]] | None = Field(default=None, max_length=50)
+    suspectSamples: list[dict[str, Any]] | None = Field(default=None, max_length=500)
 
 
 class HandoffContextPayloadSchema(BaseModel):

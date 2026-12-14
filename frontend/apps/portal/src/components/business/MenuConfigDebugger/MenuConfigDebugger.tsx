@@ -132,10 +132,10 @@ export default defineComponent({
       >
         <div class="pfdt-portal-preset-row">
           <ElButton size="small" class="pfdt-portal-btn" onClick={presetTerminalAsDrawer}>
-            预设1: 把「Web终端」切为抽屉模式
+            预设1: 把「JSON 分布分析台 B」切为抽屉模式
           </ElButton>
           <ElButton size="small" class="pfdt-portal-btn" onClick={presetInspectorToDrawer}>
-            预设2: 把「事件诊断台」切为抽屉模式
+            预设2: 把「JSON 时序分析台 A」切为抽屉模式
           </ElButton>
           <ElButton size="small" class="pfdt-portal-btn" onClick={presetAppendRemoteIconItem}>
             预设3: 新增远程图标工具
