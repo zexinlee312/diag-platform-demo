@@ -9,6 +9,7 @@ import {
   closeTab,
   dispatchMenuAction,
   handleResetMenus,
+  openDataManagement,
   reloadMenus,
   toggleGroupExpand,
   usePortalStore,
@@ -24,6 +25,7 @@ export default defineComponent({
       activeMenuIds,
       expandedMap,
       openTabs,
+      activeTab,
       activeToolId,
       showMenuConfigModal,
     } = usePortalStore();
@@ -46,8 +48,10 @@ export default defineComponent({
             menuTree={menuTree.value}
             activeIds={activeMenuIds.value}
             expandedMap={expandedMap}
+            configActive={showMenuConfigModal.value}
             onToggleGroup={toggleGroupExpand}
             onSelectMenu={(node) => void dispatchMenuAction(node)}
+            onOpenDataManagement={openDataManagement}
             onOpenConfig={() => {
               showMenuConfigModal.value = true;
             }}
@@ -55,7 +59,11 @@ export default defineComponent({
 
           <main class="pfdt-portal-main-canvas">
             <div class="pfdt-portal-canvas-header">
-              <PageBreadcrumb menuTree={menuTree.value} activeId={activeToolId.value} />
+              <PageBreadcrumb
+                menuTree={menuTree.value}
+                activeId={activeToolId.value}
+                fallbackTitle={activeTab.value?.title}
+              />
 
               <WorkspaceTabs
                 tabs={openTabs.value}

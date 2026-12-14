@@ -1,6 +1,6 @@
-import { defineComponent, onMounted, onUnmounted, ref, type PropType } from 'vue';
+import { computed, defineComponent, onMounted, onUnmounted, reactive, ref, type PropType } from 'vue';
 import { ElIcon, ElTooltip } from 'element-plus';
-import { ArrowLeft, Setting } from '@element-plus/icons-vue';
+import { ArrowLeft, Coin, Setting } from '@element-plus/icons-vue';
 import { hasActiveDescendant } from '@/api/menu';
 import MenuIcon from '@/components/pure/MenuIcon/MenuIcon';
 import type { MenuNode } from '@/models/menu';
@@ -15,16 +15,22 @@ export default defineComponent({
     menuTree: { type: Array as PropType<MenuNode[]>, default: () => [] },
     activeIds: { type: Array as PropType<string[]>, default: () => [] },
     expandedMap: { type: Object as PropType<Record<string, boolean>>, required: true },
+    configActive: { type: Boolean, default: false },
   },
   emits: {
     toggleGroup: (_groupId: string) => true,
     selectMenu: (_node: MenuNode) => true,
+    openDataManagement: () => true,
     openConfig: () => true,
   },
   setup(props, { emit }) {
     const floatingGroupKey = ref<string | null>(null);
+    const floatingCoords = reactive({ top: 72, left: 80 });
     const sidebarRef = ref<HTMLElement | null>(null);
     let closeTimer: number | null = null;
+
+    const pinnedTopNode = computed(() => props.menuTree[0] || null);
+    const middleNodes = computed(() => props.menuTree.slice(1));
 
     const clearCloseTimer = () => {
       if (closeTimer !== null) {
@@ -33,8 +39,19 @@ export default defineComponent({
       }
     };
 
-    const handleOpenFloating = (key: string) => {
+    const updateFloatingPosition = (el: HTMLElement | null) => {
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const maxTop = Math.max(72, window.innerHeight - 240);
+      floatingCoords.top = Math.min(rect.top, maxTop);
+      floatingCoords.left = rect.right;
+    };
+
+    const handleOpenFloating = (key: string, ev?: MouseEvent) => {
       clearCloseTimer();
+      if (ev?.currentTarget instanceof HTMLElement) {
+        updateFloatingPosition(ev.currentTarget);
+      }
       floatingGroupKey.value = key;
     };
 
@@ -45,8 +62,15 @@ export default defineComponent({
       }, 120);
     };
 
-    const toggleFloating = (key: string) => {
-      floatingGroupKey.value = floatingGroupKey.value === key ? null : key;
+    const toggleFloating = (key: string, ev: MouseEvent) => {
+      if (floatingGroupKey.value === key) {
+        floatingGroupKey.value = null;
+        return;
+      }
+      if (ev.currentTarget instanceof HTMLElement) {
+        updateFloatingPosition(ev.currentTarget);
+      }
+      floatingGroupKey.value = key;
     };
 
     const handleToggleSidebar = () => {
@@ -61,13 +85,11 @@ export default defineComponent({
     };
 
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        floatingGroupKey.value &&
-        sidebarRef.value &&
-        !sidebarRef.value.contains(event.target as Node)
-      ) {
-        floatingGroupKey.value = null;
-      }
+      const target = event.target as HTMLElement | null;
+      if (!floatingGroupKey.value || !target) return;
+      if (sidebarRef.value?.contains(target)) return;
+      if (target.closest('.pfdt-portal-popover-bridge')) return;
+      floatingGroupKey.value = null;
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -87,8 +109,75 @@ export default defineComponent({
       document.removeEventListener('keydown', handleKeyDown);
     });
 
+    const renderRailItem = (item: MenuNode, collapsed: boolean) => {
+      const shortText = item.shortTitle || item.title.slice(0, 2);
+
+      if (item.type === 'group') {
+        const open = collapsed && floatingGroupKey.value === item.id;
+        const groupActive = hasActiveDescendant(item, props.activeIds);
+
+        return (
+          <div
+            key={item.id}
+            class="pfdt-portal-rail-group"
+            onMouseenter={(ev) => handleOpenFloating(item.id, ev)}
+            onMouseleave={handleScheduleCloseFloating}
+          >
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={open}
+              tabindex={collapsed ? 0 : -1}
+              class={[
+                'pfdt-portal-rail-item',
+                { 'pfdt-portal-rail-item--active': groupActive },
+              ]}
+              onClick={(ev) => toggleFloating(item.id, ev)}
+            >
+              <div class="pfdt-portal-rail-indicator">
+                <MenuIcon name={item.icon} size={20} />
+              </div>
+              <span class="pfdt-portal-rail-label">{shortText}</span>
+            </button>
+
+            <FloatingSubMenu
+              title={item.title}
+              items={item.children || []}
+              open={open}
+              top={floatingCoords.top}
+              left={floatingCoords.left}
+              activeIds={props.activeIds}
+              onSelect={handleSelectFromFloating}
+              onHoverEnter={clearCloseTimer}
+              onHoverLeave={handleScheduleCloseFloating}
+            />
+          </div>
+        );
+      }
+
+      return (
+        <ElTooltip key={item.id} content={item.title} placement="right" showAfter={450}>
+          <button
+            type="button"
+            tabindex={collapsed ? 0 : -1}
+            class={[
+              'pfdt-portal-rail-item',
+              { 'pfdt-portal-rail-item--active': props.activeIds.includes(item.id) },
+            ]}
+            onClick={() => emit('selectMenu', item)}
+          >
+            <div class="pfdt-portal-rail-indicator">
+              <MenuIcon name={item.icon} size={20} />
+            </div>
+            <span class="pfdt-portal-rail-label">{shortText}</span>
+          </button>
+        </ElTooltip>
+      );
+    };
+
     return () => {
       const collapsed = sidebarCollapsed.value;
+      const isDataActive = props.activeIds.includes('data-management');
 
       return (
         <aside
@@ -116,7 +205,7 @@ export default defineComponent({
 
           <div class="pfdt-portal-sidebar-inner">
             <div class="pfdt-portal-nav-stage">
-              {/* 展开态 Navigation Drawer */}
+              {/* 展开态 Navigation Drawer：顶部固定第一项 + 中间滚动 + 底部固定两项 */}
               <div
                 class={[
                   'pfdt-portal-drawer-layer',
@@ -124,8 +213,25 @@ export default defineComponent({
                 ]}
                 aria-hidden={collapsed}
               >
+                {pinnedTopNode.value && (
+                  <>
+                    <div class="pfdt-portal-drawer-top">
+                      <MenuTreeNode
+                        node={pinnedTopNode.value}
+                        depth={0}
+                        activeIds={props.activeIds}
+                        expandedMap={props.expandedMap}
+                        disabled={collapsed}
+                        onToggle={(id) => emit('toggleGroup', id)}
+                        onSelect={(n) => emit('selectMenu', n)}
+                      />
+                    </div>
+                    <div class="pfdt-portal-drawer-divider" aria-hidden="true" />
+                  </>
+                )}
+
                 <nav aria-label="主导航菜单" class="pfdt-portal-nav-list">
-                  {props.menuTree.map((node) => (
+                  {middleNodes.value.map((node) => (
                     <MenuTreeNode
                       key={node.id}
                       node={node}
@@ -142,19 +248,42 @@ export default defineComponent({
                 <div class="pfdt-portal-drawer-footer">
                   <button
                     type="button"
-                    class="pfdt-portal-config-btn"
+                    aria-current={isDataActive ? 'page' : undefined}
                     tabindex={collapsed ? -1 : 0}
+                    class={[
+                      'pfdt-portal-nav-link',
+                      { 'pfdt-portal-nav-link--active': isDataActive },
+                    ]}
+                    onClick={() => emit('openDataManagement')}
+                  >
+                    <span class="pfdt-portal-nav-link-left">
+                      <ElIcon size={18} class="pfdt-portal-nav-icon">
+                        <Coin />
+                      </ElIcon>
+                      <span class="pfdt-portal-nav-text">数据管理</span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    tabindex={collapsed ? -1 : 0}
+                    class={[
+                      'pfdt-portal-nav-link',
+                      { 'pfdt-portal-nav-link--active': props.configActive },
+                    ]}
                     onClick={() => emit('openConfig')}
                   >
-                    <ElIcon size={16}>
-                      <Setting />
-                    </ElIcon>
-                    <span>菜单配置管理</span>
+                    <span class="pfdt-portal-nav-link-left">
+                      <ElIcon size={18} class="pfdt-portal-nav-icon">
+                        <Setting />
+                      </ElIcon>
+                      <span class="pfdt-portal-nav-text">菜单配置管理</span>
+                    </span>
                   </button>
                 </div>
               </div>
 
-              {/* 收起态 M3 Navigation Rail */}
+              {/* 收起态 M3 Navigation Rail：顶部固定第一项 + 60%居中分割线 + 中间滚动 + 60%居中分割线 + 底部固定两项 */}
               <div
                 class={[
                   'pfdt-portal-rail-layer',
@@ -162,79 +291,51 @@ export default defineComponent({
                 ]}
                 aria-hidden={!collapsed}
               >
-                <nav aria-label="主导航菜单" class="pfdt-portal-rail-list">
-                  {props.menuTree.map((item) => {
-                    const shortText = item.shortTitle || item.title.slice(0, 2);
+                {pinnedTopNode.value && (
+                  <>
+                    <div class="pfdt-portal-rail-top">
+                      {renderRailItem(pinnedTopNode.value, collapsed)}
+                    </div>
+                    <div class="pfdt-portal-rail-divider" aria-hidden="true" />
+                  </>
+                )}
 
-                    if (item.type === 'group') {
-                      const open = collapsed && floatingGroupKey.value === item.id;
-                      const groupActive = hasActiveDescendant(item, props.activeIds);
+                <nav aria-label="主导航菜单" class="pfdt-portal-rail-middle">
+                  <div class="pfdt-portal-rail-list">
+                    {middleNodes.value.map((item) => renderRailItem(item, collapsed))}
+                  </div>
+                </nav>
 
-                      return (
-                        <div
-                          key={item.id}
-                          class="pfdt-portal-rail-group"
-                          onMouseenter={() => handleOpenFloating(item.id)}
-                          onMouseleave={handleScheduleCloseFloating}
-                        >
-                          <button
-                            type="button"
-                            aria-haspopup="menu"
-                            aria-expanded={open}
-                            tabindex={collapsed ? 0 : -1}
-                            class={[
-                              'pfdt-portal-rail-item',
-                              { 'pfdt-portal-rail-item--active': groupActive },
-                            ]}
-                            onClick={() => toggleFloating(item.id)}
-                          >
-                            <div class="pfdt-portal-rail-indicator">
-                              <MenuIcon name={item.icon} size={20} />
-                            </div>
-                            <span class="pfdt-portal-rail-label">{shortText}</span>
-                          </button>
+                <div class="pfdt-portal-rail-footer">
+                  <div class="pfdt-portal-rail-divider" aria-hidden="true" />
 
-                          <FloatingSubMenu
-                            title={item.title}
-                            items={item.children || []}
-                            open={open}
-                            activeIds={props.activeIds}
-                            onSelect={handleSelectFromFloating}
-                          />
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <ElTooltip
-                        key={item.id}
-                        content={item.title}
-                        placement="right"
-                        showAfter={450}
-                      >
-                        <button
-                          type="button"
-                          tabindex={collapsed ? 0 : -1}
-                          class={[
-                            'pfdt-portal-rail-item',
-                            { 'pfdt-portal-rail-item--active': props.activeIds.includes(item.id) },
-                          ]}
-                          onClick={() => emit('selectMenu', item)}
-                        >
-                          <div class="pfdt-portal-rail-indicator">
-                            <MenuIcon name={item.icon} size={20} />
-                          </div>
-                          <span class="pfdt-portal-rail-label">{shortText}</span>
-                        </button>
-                      </ElTooltip>
-                    );
-                  })}
+                  <ElTooltip content="数据管理" placement="right" showAfter={300}>
+                    <button
+                      type="button"
+                      tabindex={collapsed ? 0 : -1}
+                      class={[
+                        'pfdt-portal-rail-item',
+                        { 'pfdt-portal-rail-item--active': isDataActive },
+                      ]}
+                      onClick={() => emit('openDataManagement')}
+                    >
+                      <div class="pfdt-portal-rail-indicator">
+                        <ElIcon size={18}>
+                          <Coin />
+                        </ElIcon>
+                      </div>
+                      <span class="pfdt-portal-rail-label">数据</span>
+                    </button>
+                  </ElTooltip>
 
                   <ElTooltip content="菜单配置管理" placement="right" showAfter={300}>
                     <button
                       type="button"
                       tabindex={collapsed ? 0 : -1}
-                      class="pfdt-portal-rail-item pfdt-portal-rail-item--config"
+                      class={[
+                        'pfdt-portal-rail-item',
+                        { 'pfdt-portal-rail-item--active': props.configActive },
+                      ]}
                       onClick={() => emit('openConfig')}
                     >
                       <div class="pfdt-portal-rail-indicator">
@@ -245,7 +346,7 @@ export default defineComponent({
                       <span class="pfdt-portal-rail-label">配置</span>
                     </button>
                   </ElTooltip>
-                </nav>
+                </div>
               </div>
             </div>
           </div>

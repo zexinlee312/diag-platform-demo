@@ -1,5 +1,6 @@
 import { defineComponent, h, KeepAlive } from 'vue';
 import { MONOREPO_COMPONENT_MAP } from '@/config/monorepoRegistry';
+import DataManagementPage from '@/pages/data/DataManagementPage';
 import OverviewPage from '@/pages/overview/OverviewPage';
 import {
   dispatchMenuAction,
@@ -36,15 +37,25 @@ export default defineComponent({
 
             if (mode === 'builtin') {
               return (
-                <div key={tab.id} v-show={isVisible}>
-                  <OverviewPage
-                    items={flatMenuItems.value}
-                    onOpenConfig={() => {
-                      showMenuConfigModal.value = true;
-                    }}
-                    onReloadMenus={() => void reloadMenus()}
-                    onTriggerItem={(item) => void dispatchMenuAction(item)}
-                  />
+                <div
+                  key={tab.id}
+                  v-show={isVisible}
+                  style={
+                    tab.runtime?.componentKey === 'data-management' ? { height: '100%' } : undefined
+                  }
+                >
+                  {tab.runtime?.componentKey === 'data-management' ? (
+                    <DataManagementPage />
+                  ) : (
+                    <OverviewPage
+                      items={flatMenuItems.value}
+                      onOpenConfig={() => {
+                        showMenuConfigModal.value = true;
+                      }}
+                      onReloadMenus={() => void reloadMenus()}
+                      onTriggerItem={(item) => void dispatchMenuAction(item)}
+                    />
+                  )}
                 </div>
               );
             }

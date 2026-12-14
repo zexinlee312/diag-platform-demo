@@ -1,0 +1,18 @@
+.pfdt-portal-data-mgmt {
+  height: 100%;
+  min-height: 360px;
+  padding: $spacing-2xl;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pfdt-portal-data-mgmt-card {
+  width: 100%;
+  max-width: 520px;
+  padding: $spacing-2xl;
+  border-radius: $radius-lg;
+  background-color: $color-surface;
+  border: 1px solid $color-outline-variant;
+  text-align: center;
+}

@@ -10,9 +10,17 @@ export default defineComponent({
   props: {
     menuTree: { type: Array as PropType<MenuNode[]>, default: () => [] },
     activeId: { type: String, default: '' },
+    fallbackTitle: { type: String, default: '' },
   },
   setup(props) {
-    const items = computed(() => getBreadcrumbsById(props.menuTree, props.activeId));
+    const items = computed(() => {
+      const path = getBreadcrumbsById(props.menuTree, props.activeId);
+      if (path.length > 0) return path;
+      if (props.activeId && props.fallbackTitle) {
+        return [{ id: props.activeId, title: props.fallbackTitle }];
+      }
+      return [];
+    });
 
     return () => {
       if (items.value.length === 0) return null;

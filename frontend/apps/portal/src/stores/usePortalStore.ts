@@ -16,6 +16,19 @@ import { globalContext } from '@/stores/useAppStore';
 
 export const MAX_ALIVE_TABS = 5;
 
+export const DATA_MANAGEMENT_MENU_NODE: MenuNode = {
+  id: 'data-management',
+  type: 'item',
+  title: '数据管理',
+  shortTitle: '数据',
+  subtitle: '待开发模块',
+  icon: 'database',
+  order: 900,
+  visible: true,
+  action: { type: 'open_tab', keepAlive: true },
+  runtime: { mode: 'builtin', componentKey: 'data-management' },
+};
+
 const menuVersion = ref('loading');
 const menuTree = ref<MenuNode[]>([]);
 const menuIndex = ref<Map<string, MenuNode>>(new Map());
@@ -268,10 +281,18 @@ export async function dispatchMenuAction(
   }
 }
 
+export function openDataManagement(): void {
+  openInTab(DATA_MANAGEMENT_MENU_NODE);
+}
+
 export function navigateById(
   toolId: string,
   params: Record<string, string> | null = null
 ): void {
+  if (toolId === DATA_MANAGEMENT_MENU_NODE.id) {
+    openInTab(DATA_MANAGEMENT_MENU_NODE, params);
+    return;
+  }
   const node = menuIndex.value.get(toolId);
   if (node) {
     void dispatchMenuAction(node, params);
@@ -297,7 +318,9 @@ function applyLoadedPayload(payload: { version: string; menus: MenuNode[] }): vo
       const search = new URLSearchParams(window.location.search);
       const deepTool = search.get('activeTool');
       const deepHandoff = search.get('handoffId');
-      if (deepTool && index.has(deepTool)) {
+      if (deepTool === DATA_MANAGEMENT_MENU_NODE.id) {
+        openDataManagement();
+      } else if (deepTool && index.has(deepTool)) {
         const targetNode = index.get(deepTool)!;
         void dispatchMenuAction(targetNode, deepHandoff ? { handoffId: deepHandoff } : null);
       }

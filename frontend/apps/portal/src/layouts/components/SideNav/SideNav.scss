@@ -72,12 +72,12 @@
   }
 }
 
-// 双层导航舞台
 .pfdt-portal-nav-stage {
   position: relative;
   width: 100%;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .pfdt-portal-drawer-layer {
@@ -111,47 +111,39 @@
   }
 }
 
+.pfdt-portal-drawer-top {
+  width: $sidebar-width;
+  padding: 0 $spacing-md $spacing-xs;
+  flex-shrink: 0;
+}
+
+.pfdt-portal-drawer-divider {
+  height: 1px;
+  margin: $spacing-xs $spacing-md;
+  background-color: $color-outline;
+  flex-shrink: 0;
+}
+
 .pfdt-portal-nav-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
   width: $sidebar-width;
-  padding: 0 $spacing-md;
+  padding: $spacing-xs $spacing-md;
 }
 
 .pfdt-portal-drawer-footer {
   width: $sidebar-width;
-  padding: $spacing-md $spacing-md 0;
-  border-top: 1px solid $color-outline-variant;
+  padding: $spacing-sm $spacing-md 0;
+  border-top: 1px solid $color-outline;
   flex-shrink: 0;
-}
-
-.pfdt-portal-config-btn {
-  @include focus-ring;
-  width: 100%;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: $spacing-sm;
-  padding: $spacing-sm $spacing-md;
-  border-radius: $radius-full;
-  border: 1px dashed $color-outline;
-  background-color: $color-background;
-  color: $color-on-surface-variant;
-  @include text-label-md;
-  cursor: pointer;
-  transition:
-    background-color $motion-duration-fast $motion-easing-standard,
-    border-color $motion-duration-fast $motion-easing-standard,
-    color $motion-duration-fast $motion-easing-standard;
-
-  &:hover {
-    background-color: $color-primary-container;
-    border-color: $color-primary;
-    color: $color-on-primary-container;
-  }
+  flex-direction: column;
+  gap: $spacing-xs;
 }
 
 // 递归菜单树样式
@@ -310,6 +302,9 @@
 .pfdt-portal-rail-layer {
   position: relative;
   width: $sidebar-collapsed-width;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   opacity: 1;
   visibility: visible;
   transform: translateX(0);
@@ -322,6 +317,7 @@
     position: absolute;
     top: 0;
     left: 0;
+    height: 100%;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -333,12 +329,44 @@
   }
 }
 
+.pfdt-portal-rail-top {
+  flex-shrink: 0;
+  width: $sidebar-collapsed-width;
+  padding: 0 $spacing-sm;
+}
+
+.pfdt-portal-rail-divider {
+  width: 60%;
+  height: 1px;
+  margin: 6px auto;
+  background-color: $color-outline;
+  flex-shrink: 0;
+}
+
+.pfdt-portal-rail-middle {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  width: $sidebar-collapsed-width;
+}
+
 .pfdt-portal-rail-list {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: $spacing-xs;
   width: $sidebar-collapsed-width;
+  padding: $spacing-xs $spacing-sm;
+}
+
+.pfdt-portal-rail-footer {
+  flex-shrink: 0;
+  width: $sidebar-collapsed-width;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $spacing-xs;
   padding: 0 $spacing-sm;
 }
 
@@ -382,10 +410,6 @@
       background-color: $color-primary-container;
     }
   }
-
-  &--config {
-    margin-top: $spacing-sm;
-  }
 }
 
 .pfdt-portal-rail-indicator {
@@ -402,11 +426,9 @@
 }
 
 .pfdt-portal-popover-bridge {
-  position: absolute;
-  left: 100%;
-  top: 0;
-  padding-left: $spacing-lg;
-  z-index: 120;
+  position: fixed;
+  padding-left: $spacing-md;
+  z-index: 200;
   opacity: 0;
   pointer-events: none;
   transform: translateX(-6px);
