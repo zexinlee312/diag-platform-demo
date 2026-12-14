@@ -17,8 +17,8 @@ export default defineComponent({
             Element Plus 组件与所有嵌入子工具同步切换。
           </li>
           <li>
-            <b>4 种数据驱动交互行为</b>：支持工作区页签（<code>open_tab</code>）、右侧抽屉（
-            <code>open_drawer</code> 打开 Web 终端）、变量插值外链（<code>external_link</code>
+            <b>4 种数据驱动交互行为</b>：支持工作区页签（<code>open_tab</code>）、保留右侧抽屉能力（
+            <code>open_drawer</code> 可在菜单配置中切换）、变量插值外链（<code>external_link</code>
             ）与二次确认指令（<code>dispatch_command</code>）。
           </li>
           <li>

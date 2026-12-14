@@ -33,14 +33,14 @@ export default defineComponent({
       }
     };
 
-    const presetTerminalAsTab = () => {
+    const presetTerminalAsDrawer = () => {
       mutateDraftTree((list) => {
         const walk = (nodes: MenuNode[]) => {
           for (const n of nodes) {
             if (n.id === 'tool-terminal') {
-              n.action = { type: 'open_tab', keepAlive: true };
-              n.subtitle = '已改为工作区 Tab 打开';
-              n.badge = { text: 'TAB', tone: 'info' };
+              n.action = { type: 'open_drawer', drawerWidth: '640px' };
+              n.subtitle = '已动态切为右侧抽屉打开';
+              n.badge = { text: '抽屉', tone: 'warn' };
             }
             if (n.children) walk(n.children);
           }
@@ -131,8 +131,8 @@ export default defineComponent({
         }}
       >
         <div class="pfdt-portal-preset-row">
-          <ElButton size="small" class="pfdt-portal-btn" onClick={presetTerminalAsTab}>
-            预设1: 把「Web终端」改为 open_tab
+          <ElButton size="small" class="pfdt-portal-btn" onClick={presetTerminalAsDrawer}>
+            预设1: 把「Web终端」切为抽屉模式
           </ElButton>
           <ElButton size="small" class="pfdt-portal-btn" onClick={presetInspectorToDrawer}>
             预设2: 把「事件诊断台」切为抽屉模式
