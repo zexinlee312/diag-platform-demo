@@ -79,6 +79,8 @@
 
   --m3-shadow-card: 0 3px 10px 0 rgba(31, 31, 31, 0.08);
   --m3-shadow-elevated: 0 2px 6px 0 rgba(60, 64, 67, 0.16);
+  --m3-scrollbar-thumb: rgba(68, 71, 70, 0.22);
+  --m3-scrollbar-thumb-hover: rgba(68, 71, 70, 0.42);
 
   // Element Plus 主题变量映射
   --el-color-primary: var(--md-sys-color-primary);
@@ -152,6 +154,8 @@
 
   --m3-shadow-card: 0 3px 10px 0 rgba(0, 0, 0, 0.36);
   --m3-shadow-elevated: 0 2px 8px 0 rgba(0, 0, 0, 0.45);
+  --m3-scrollbar-thumb: rgba(196, 199, 197, 0.22);
+  --m3-scrollbar-thumb-hover: rgba(196, 199, 197, 0.42);
 
   // Element Plus Dark 映射
   --el-color-primary: var(--md-sys-color-primary);

@@ -67,6 +67,41 @@ button {
   border-radius: var(--md-sys-shape-corner-small);
 }
 
+// 纤细柔和 Material 3 滚动条（隐藏默认灰轨，胶囊圆角滑块）
+.pfdt-portal-layout-root,
+.pfdt-portal-dialog,
+.pfdt-portal-drawer {
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--m3-scrollbar-thumb);
+    border-radius: 9999px;
+    transition: background-color 180ms ease;
+
+    &:hover {
+      background-color: var(--m3-scrollbar-thumb-hover);
+    }
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--m3-scrollbar-thumb) transparent;
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -134,6 +134,22 @@
   gap: $spacing-xs;
   width: $sidebar-width;
   padding: $spacing-xs $spacing-md;
+
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: transparent;
+  }
+
+  &:hover::-webkit-scrollbar-thumb {
+    background-color: var(--m3-scrollbar-thumb);
+  }
+
+  &:hover::-webkit-scrollbar-thumb:hover {
+    background-color: var(--m3-scrollbar-thumb-hover);
+  }
 }
 
 .pfdt-portal-drawer-footer {
@@ -349,6 +365,18 @@
   overflow-y: auto;
   overflow-x: hidden;
   width: $sidebar-collapsed-width;
+
+  &::-webkit-scrollbar {
+    width: 3px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: transparent;
+  }
+
+  &:hover::-webkit-scrollbar-thumb {
+    background-color: var(--m3-scrollbar-thumb);
+  }
 }
 
 .pfdt-portal-rail-list {
