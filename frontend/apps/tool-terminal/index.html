@@ -101,12 +101,14 @@
   <body>
     <div class="banner">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span class="tag">原生 JS / 第三方服务 · iframe 接入</span>
+        <span class="tag">TypeScript · iframe #2</span>
         <span id="ctx-info" style="font-size:12px;color:#64748b">等待上下文...</span>
       </div>
       <div class="actions">
         <button id="btn-top">执行 top</button>
         <button id="btn-netstat">执行 netstat</button>
+        <button id="btn-rpc-inspector">RPC 查询事件台 (iframe ↔ iframe)</button>
+        <button id="btn-pub-alert">Pub/Sub 广播终端告警</button>
         <button id="btn-modal" class="primary">请求主应用弹出全局诊断弹窗</button>
       </div>
     </div>
@@ -119,6 +121,6 @@
       </form>
     </div>
 
-    <script type="module" src="/src/main.js"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

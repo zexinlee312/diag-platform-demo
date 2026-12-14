@@ -1,7 +1,6 @@
 import { computed, reactive, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import WujieVue from 'wujie-vue3';
-import { MSG_TYPE, initMonorepoBridge } from '@diag/sdk';
+import { initPortalHub, type GlobalContext, type PortalHub } from '@diag/sdk';
 import {
   fetchPortalMenus,
   interpolateUrl,
@@ -13,8 +12,6 @@ import {
 import type { MenuNode } from '@/models/menu';
 import type { GlobalModalPayload } from '@/models/portal';
 import { globalContext } from '@/stores/useAppStore';
-
-const { bus, destroyApp } = WujieVue;
 
 export const MAX_ALIVE_TABS = 5;
 
@@ -33,43 +30,71 @@ const drawerTool = ref<MenuNode | null>(null);
 const globalModal = ref<GlobalModalPayload | null>(null);
 const showMenuConfigModal = ref(false);
 
-const iframeRefs = new Map<string, HTMLIFrameElement>();
-
-let bridgeInitialized = false;
-let monorepoBridge: ReturnType<typeof initMonorepoBridge> | null = null;
+let hub: PortalHub | null = null;
 let watchInitialized = false;
-let listenersBound = false;
 
-function ensureBridge() {
-  if (!bridgeInitialized) {
-    bridgeInitialized = true;
-    monorepoBridge = initMonorepoBridge({
+function ensureHub(): PortalHub {
+  if (!hub) {
+    hub = initPortalHub({
       getContext: () => ({ ...globalContext }),
       onNavigate: (toolId, params) => navigateById(toolId, params),
       onNotify: ({ toolId, level, message }) => showNotify(toolId, level, message),
       onOpenModal: (payload) => {
         globalModal.value = payload;
       },
+      onWakeUpTool: (toolId) => {
+        const node = menuIndex.value.get(toolId);
+        if (node) {
+          void dispatchMenuAction(node);
+        }
+      },
+      onPatchContext: (partial) => {
+        for (const [k, v] of Object.entries(partial)) {
+          if (typeof v === 'string') {
+            (globalContext as GlobalContext)[k] = v;
+          }
+        }
+        return { ...globalContext };
+      },
+      onConfirm: async ({ title, message, confirmText, cancelText, type }) => {
+        try {
+          await ElMessageBox.confirm(message, title, {
+            confirmButtonText: confirmText || '确认',
+            cancelButtonText: cancelText || '取消',
+            type: type || 'info',
+          });
+          return true;
+        } catch {
+          return false;
+        }
+      },
     });
   }
+
   if (!watchInitialized) {
     watchInitialized = true;
     watch(
       () => ({ ...globalContext }),
-      () => {
-        broadcastContext();
+      (nextCtx) => {
+        hub?.syncContext(nextCtx as GlobalContext);
       },
       { deep: true }
     );
+    watch(activeToolId, (nextId, prevId) => {
+      if (prevId && prevId !== nextId) {
+        hub?.emitLifecycle(prevId, 'deactivated');
+      }
+      if (nextId) {
+        hub?.emitLifecycle(nextId, 'activated');
+      }
+    });
   }
+
+  return hub;
 }
 
-export function setIframeRef(id: string, el: unknown): void {
-  if (el instanceof HTMLIFrameElement) {
-    iframeRefs.set(id, el);
-  } else {
-    iframeRefs.delete(id);
-  }
+export function setIframeRef(refKey: string, toolId: string, el: unknown): void {
+  ensureHub().registerIframe(refKey, toolId, el instanceof HTMLIFrameElement ? el : null);
 }
 
 export function showNotify(toolId: string, level: string, message: string): void {
@@ -104,21 +129,7 @@ export function resolveIframeUrl(entry = '', toolId: string): string {
 }
 
 export function syncContextToIframe(refKey: string): void {
-  const frame = iframeRefs.get(refKey);
-  if (!frame?.contentWindow) return;
-  frame.contentWindow.postMessage(
-    { type: MSG_TYPE.CONTEXT_SYNC, payload: { ...globalContext } },
-    '*'
-  );
-}
-
-function broadcastContext(): void {
-  const snapshot = { ...globalContext };
-  monorepoBridge?.syncContext(snapshot);
-  bus.$emit(MSG_TYPE.CONTEXT_SYNC, snapshot);
-  for (const [key] of iframeRefs.entries()) {
-    syncContextToIframe(key);
-  }
+  hub?.syncContextToIframe(refKey);
 }
 
 export function toggleGroupExpand(groupId: string): void {
@@ -148,29 +159,16 @@ export function openInTab(menuNode: MenuNode, params: Record<string, string> | n
   activeToolId.value = toolId;
 
   if (params) {
-    const mode = menuNode.runtime?.mode;
-    if (mode === 'monorepo') {
-      monorepoBridge?.pushNavParams(toolId, params);
-    } else if (mode === 'wujie') {
-      bus.$emit(`${MSG_TYPE.NAVIGATE_TOOL}:${toolId}`, params);
-    } else if (mode === 'iframe') {
-      const frame = iframeRefs.get(toolId);
-      frame?.contentWindow?.postMessage(
-        { type: MSG_TYPE.NAVIGATE_TOOL, payload: { toolId, params } },
-        '*'
-      );
-    }
+    ensureHub().pushNavParams(toolId, params);
   }
 }
 
 export function closeTab(toolId: string): void {
   const idx = openTabs.value.findIndex((t) => t.id === toolId);
   if (idx === -1) return;
+  hub?.emitLifecycle(toolId, 'beforeDestroy');
   const [removed] = openTabs.value.splice(idx, 1);
-  if (removed.runtime?.mode === 'wujie') {
-    destroyApp(removed.id);
-  }
-  iframeRefs.delete(removed.id);
+  hub?.registerIframe(removed.id, removed.id, null);
   if (activeToolId.value === toolId) {
     const fallback = openTabs.value[Math.max(0, idx - 1)];
     activeToolId.value = fallback ? fallback.id : 'overview';
@@ -178,7 +176,10 @@ export function closeTab(toolId: string): void {
 }
 
 export function onDrawerClosed(): void {
-  iframeRefs.delete('__drawer__');
+  if (drawerTool.value) {
+    hub?.emitLifecycle(drawerTool.value.id, 'beforeDestroy');
+    hub?.registerIframe('__drawer__', drawerTool.value.id, null);
+  }
   drawerTool.value = null;
 }
 
@@ -219,6 +220,7 @@ export async function dispatchMenuAction(
     }
     drawerTool.value = menuNode;
     drawerVisible.value = true;
+    ensureHub().emitLifecycle(menuNode.id, 'activated');
   } else if (action.type === 'external_link') {
     const finalUrl = interpolateUrl(action.url || '', globalContext);
     if (!isSafeHttpUrl(finalUrl)) {
@@ -295,54 +297,14 @@ export async function applyCustomMenus(nextMenus: MenuNode[]): Promise<void> {
   });
 }
 
-function handleIframeMessage(event: MessageEvent): void {
-  const data = event.data as Record<string, any> | null;
-  if (!data || typeof data !== 'object') return;
-  if (data.type === MSG_TYPE.REQUEST_CONTEXT && data.toolId) {
-    syncContextToIframe(String(data.toolId));
-    syncContextToIframe('__drawer__');
-  } else if (data.type === MSG_TYPE.NAVIGATE_TOOL && data.payload?.toolId) {
-    navigateById(String(data.payload.toolId), data.payload.params || {});
-  } else if (data.type === MSG_TYPE.GLOBAL_NOTIFY && data.payload) {
-    showNotify(String(data.payload.toolId), String(data.payload.level), String(data.payload.message));
-  } else if (data.type === MSG_TYPE.OPEN_GLOBAL_MODAL && data.payload) {
-    globalModal.value = data.payload as GlobalModalPayload;
-  }
-}
-
-function onBusNavigate({ toolId, params }: { toolId: string; params?: Record<string, string> }) {
-  navigateById(toolId, params || null);
-}
-
-function onBusNotify({ toolId, level, message }: { toolId: string; level: string; message: string }) {
-  showNotify(toolId, level, message);
-}
-
-function onBusModal(payload: GlobalModalPayload) {
-  globalModal.value = payload;
-}
-
 export function initPortalRuntime(): () => void {
-  ensureBridge();
-
-  if (!listenersBound) {
-    listenersBound = true;
-    bus.$on(MSG_TYPE.NAVIGATE_TOOL, onBusNavigate);
-    bus.$on(MSG_TYPE.GLOBAL_NOTIFY, onBusNotify);
-    bus.$on(MSG_TYPE.OPEN_GLOBAL_MODAL, onBusModal);
-    window.addEventListener('message', handleIframeMessage);
-  }
-
+  ensureHub();
   void reloadMenus();
 
   return () => {
-    if (listenersBound) {
-      listenersBound = false;
-      bus.$off(MSG_TYPE.NAVIGATE_TOOL, onBusNavigate);
-      bus.$off(MSG_TYPE.GLOBAL_NOTIFY, onBusNotify);
-      bus.$off(MSG_TYPE.OPEN_GLOBAL_MODAL, onBusModal);
-      window.removeEventListener('message', handleIframeMessage);
-    }
+    hub?.dispose();
+    hub = null;
+    watchInitialized = false;
   };
 }
 

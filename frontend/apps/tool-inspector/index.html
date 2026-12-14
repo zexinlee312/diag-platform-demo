@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>实时事件与抓包诊断台 (iframe #1)</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        font-family: 'Roboto', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+        background: #ffffff;
+        color: #1f1f1f;
+      }
+      body.dark {
+        background: #1e1f20;
+        color: #e3e3e3;
+      }
+      .banner {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: #f8f9fa;
+        border: 1px solid #e0e2e0;
+        margin-bottom: 14px;
+      }
+      body.dark .banner {
+        background: #282a2c;
+        border-color: #444746;
+      }
+      .tag {
+        background: #ffeedc;
+        color: #5c3000;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 3px 10px;
+        border-radius: 9999px;
+      }
+      body.dark .tag {
+        background: #633b00;
+        color: #ffdcbe;
+      }
+      .pill {
+        font-size: 12px;
+        padding: 3px 9px;
+        border-radius: 8px;
+        background: #f3f5f6;
+        color: #444746;
+      }
+      body.dark .pill {
+        background: #333538;
+        color: #c4c7c5;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button {
+        padding: 7px 12px;
+        border-radius: 9999px;
+        border: 1px solid #e0e2e0;
+        background: #ffffff;
+        color: #1f1f1f;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      body.dark button {
+        background: #282a2c;
+        border-color: #444746;
+        color: #e3e3e3;
+      }
+      button.primary {
+        background: #0b57d0;
+        border-color: #0b57d0;
+        color: #ffffff;
+      }
+      body.dark button.primary {
+        background: #a8c7fa;
+        border-color: #a8c7fa;
+        color: #062e6f;
+      }
+      .nav-banner {
+        display: none;
+        margin-bottom: 14px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: #d3e3fd;
+        color: #041e49;
+        font-size: 12px;
+      }
+      body.dark .nav-banner {
+        background: #0842a0;
+        color: #d3e3fd;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1.35fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 900px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card {
+        background: #f8f9fa;
+        border: 1px solid #e0e2e0;
+        border-radius: 12px;
+        padding: 14px;
+      }
+      body.dark .card {
+        background: #282a2c;
+        border-color: #444746;
+      }
+      .card-title {
+        font-size: 13px;
+        font-weight: 600;
+        margin: 0 0 10px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 9px 8px;
+        border-bottom: 1px solid #e0e2e0;
+      }
+      body.dark th,
+      body.dark td {
+        border-color: #444746;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .badge.err {
+        background: #fce8e6;
+        color: #8c1d18;
+      }
+      .badge.warn {
+        background: #ffeedc;
+        color: #5c3000;
+      }
+      .rpc-box,
+      .comm-log {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        background: #ffffff;
+        border: 1px solid #e0e2e0;
+        border-radius: 8px;
+        padding: 10px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      body.dark .rpc-box,
+      body.dark .comm-log {
+        background: #131314;
+        border-color: #444746;
+      }
+      .comm-log {
+        max-height: 210px;
+        overflow-y: auto;
+        line-height: 1.55;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="banner">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <span class="tag">TypeScript · iframe #1</span>
+        <span id="ctx-info" class="pill">等待上下文...</span>
+        <span id="lifecycle-pill" class="pill">状态: active</span>
+      </div>
+      <div class="actions">
+        <button id="btn-rpc-terminal" class="primary">RPC 查询终端状态 (iframe ↔ iframe)</button>
+        <button id="btn-pub-incident">Pub/Sub 广播故障</button>
+        <button id="btn-host-patch">Host RPC 切换节点</button>
+        <button id="btn-host-token">Host RPC 确认与Token</button>
+      </div>
+    </div>
+
+    <div id="nav-banner" class="nav-banner"></div>
+
+    <div class="grid">
+      <div class="card">
+        <h3 class="card-title">
+          <span>实时异常事件流（点击可跨 iframe 唤醒「Web 终端」执行排查）</span>
+        </h3>
+        <table>
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>级别</th>
+              <th>事件摘要</th>
+              <th>跨 iframe 联动</th>
+            </tr>
+          </thead>
+          <tbody id="event-tbody"></tbody>
+        </table>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 14px">
+        <div class="card">
+          <h3 class="card-title">
+            <span>最近一次跨 iframe RPC 返回结果</span>
+          </h3>
+          <div id="rpc-result" class="rpc-box">尚未发起 RPC，点击上方「RPC 查询终端状态」按钮测试</div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">
+            <span>跨应用通信实况日志 (Peer / PubSub / Lifecycle)</span>
+            <button id="btn-clear-log" style="padding: 2px 8px; font-size: 11px">清空</button>
+          </h3>
+          <div id="comm-log" class="comm-log"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

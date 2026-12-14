@@ -121,7 +121,7 @@
 | `requiredRoles` | `string[] \| null` | 否 | `null` | 允许查看的角色白名单 |
 | `children` | `MenuNodeSchema[] \| null` | 否 | `null` | 子节点列表（仅 `type="group"` 有效） |
 | `action` | `MenuActionSchema \| null` | 否 | `null` | 动作配置（`open_tab`/`open_drawer`/`external_link`/`dispatch_command`） |
-| `runtime` | `MenuRuntimeSchema \| null` | 否 | `null` | 运行时接入配置（`builtin`/`monorepo`/`wujie`/`iframe`） |
+| `runtime` | `MenuRuntimeSchema \| null` | 否 | `null` | 运行时接入配置（`builtin`/`monorepo`/`iframe`） |
 
 ---
 

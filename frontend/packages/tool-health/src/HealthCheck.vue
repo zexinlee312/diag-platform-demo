@@ -10,12 +10,22 @@
       </div>
       <div class="banner-actions">
         <button class="btn-secondary" @click="openSummaryModal">生成体检报告弹窗</button>
-        <button class="btn-primary" @click="jumpToLogs">联动排查节点日志 →</button>
+        <button class="btn-secondary" @click="broadcastIncident">向双 iframe 广播异常</button>
+        <button class="btn-secondary" @click="wakeTerminalCheck">唤醒终端核查 dmesg</button>
+        <button class="btn-primary" @click="jumpToInspector">联动事件抓包台 (iframe#1) →</button>
       </div>
     </div>
 
+    <div v-if="lastIncident" class="incident-box">
+      <span>
+        <b>[收到 Pub/Sub 跨容器广播]</b> 来自 <code>{{ lastIncident.source }}</code> ·
+        {{ lastIncident.service }} @ {{ lastIncident.node }}：{{ lastIncident.summary }}
+      </span>
+      <button class="clear-btn" @click="lastIncident = null">清除</button>
+    </div>
+
     <div class="hint-box">
-      本工具直接以 <code>packages/tool-health</code> 源码包形式被基座异步懒加载（无独立端口、无沙箱开销），通过 <code>&lt;KeepAlive&gt;</code> 保活。未来如需独立团队发版，只需套一层入口移至 <code>apps/</code> 并将注册表改为 <code>wujie</code>，业务代码无需改动。
+      本工具以 <code>packages/tool-health</code> Monorepo 子包形式被基座异步懒加载（无独立端口、无沙箱开销），通过 <code>&lt;KeepAlive&gt;</code> 保活，同时使用统一 <code>@diag/sdk</code> (TS v2) 与两个独立 <code>iframe</code> 工具（事件抓包台、Web 终端）实时互通。
     </div>
 
     <div class="check-grid">
@@ -39,7 +49,7 @@
       <input
         v-model="remark"
         class="note-input"
-        placeholder="输入复核备注，切换其他微前端或 iframe 工具再切回，内容保持不变..."
+        placeholder="输入复核备注，切换其他 iframe 工具再切回，内容保持不变..."
       />
     </div>
   </div>
@@ -57,6 +67,7 @@ defineOptions({
 const client = createToolClient('tool-health');
 const ctx = ref(client.getContext());
 const remark = ref('');
+const lastIncident = ref(null);
 
 const checklist = reactive([
   {
@@ -88,17 +99,39 @@ const checklist = reactive([
     title: '内核 nf_conntrack 连接追踪表',
     status: 'err',
     statusText: '告警 (96.8%)',
-    detail: '检测到丢包风险，建议联动日志或终端核查连接状态',
+    detail: '检测到丢包风险，建议联动事件抓包台或终端核查连接状态',
     checked: false,
   },
 ]);
 
-function jumpToLogs() {
-  client.navigateToTool('tool-log', {
+function jumpToInspector() {
+  client.navigateToTool('tool-inspector', {
     from: 'tool-health',
     focus: 'conntrack',
   });
-  client.notify('info', `已从节点体检联动跳转至日志检索 (${ctx.value.node})`);
+  client.notify('info', `已从 Monorepo 体检工具联动跳转至事件抓包台 (${ctx.value.node})`);
+}
+
+function broadcastIncident() {
+  const payload = {
+    source: 'tool-health (Monorepo)',
+    node: ctx.value.node,
+    service: 'nf-conntrack',
+    traceId: 'tr-health-01',
+    summary: '体检发现 conntrack 表占用达 96.8%，请联动排查',
+  };
+  client.publish('diag:incident', payload, { retain: true });
+  client.notify('warning', `已向全部 iframe 工具广播 conntrack 告警 (${ctx.value.node})`);
+}
+
+function wakeTerminalCheck() {
+  client.sendToTool(
+    'tool-terminal',
+    'RUN_DIAG_CMD',
+    { cmd: 'dmesg', traceId: 'tr-health-01', from: 'tool-health' },
+    { deliverMode: 'wake_up' }
+  );
+  client.notify('success', `已唤醒 iframe Web 终端执行 dmesg 核查`);
 }
 
 function openSummaryModal() {
@@ -112,14 +145,21 @@ function openSummaryModal() {
 }
 
 let stopContext = null;
+let stopTopic = null;
+
 onMounted(() => {
   stopContext = client.onContextChange((next) => {
     ctx.value = next;
   });
+  stopTopic = client.subscribe('diag:incident', (data) => {
+    lastIncident.value = data;
+  });
 });
 
 onUnmounted(() => {
-  if (stopContext) stopContext();
+  stopContext?.();
+  stopTopic?.();
+  client.dispose();
 });
 </script>
 
@@ -193,6 +233,27 @@ onUnmounted(() => {
   cursor: pointer;
   font-size: 12px;
   font-weight: 500;
+}
+.incident-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background: var(--m3-warning-container, #ffeedc);
+  color: var(--m3-on-warning-container, #5c3000);
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.clear-btn {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  cursor: pointer;
 }
 .hint-box {
   padding: 12px 16px;

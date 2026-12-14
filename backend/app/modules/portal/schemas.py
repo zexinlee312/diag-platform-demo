@@ -26,7 +26,7 @@ class MenuActionSchema(BaseModel):
 class MenuRuntimeSchema(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    mode: Literal["builtin", "monorepo", "wujie", "iframe"]
+    mode: Literal["builtin", "monorepo", "iframe"]
     componentKey: str | None = None
     entry: str | None = None
     preload: bool | None = None

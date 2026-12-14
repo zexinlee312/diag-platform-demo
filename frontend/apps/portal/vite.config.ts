@@ -22,14 +22,9 @@ export default defineConfig({
     port: 5173,
     host: '0.0.0.0',
     proxy: {
-      // 前端独立子服务同域代理
-      '/micro/tool-log': {
-        target: 'http://127.0.0.1:5174',
-        changeOrigin: true,
-        ws: true,
-      },
-      '/micro/tool-metrics': {
-        target: 'http://127.0.0.1:5175',
+      // iframe 独立子应用同域代理
+      '/embed/tool-inspector': {
+        target: 'http://127.0.0.1:5177',
         changeOrigin: true,
         ws: true,
       },

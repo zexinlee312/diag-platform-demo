@@ -6,7 +6,7 @@ export type MenuActionType =
   | 'external_link'
   | 'dispatch_command';
 
-export type MenuRuntimeMode = 'builtin' | 'monorepo' | 'wujie' | 'iframe';
+export type MenuRuntimeMode = 'builtin' | 'monorepo' | 'iframe';
 
 export interface MenuBadge {
   text: string;

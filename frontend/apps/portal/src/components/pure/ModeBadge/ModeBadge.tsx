@@ -4,7 +4,6 @@ import './ModeBadge.scss';
 
 export function getModeLabel(mode?: MenuRuntimeMode): string {
   if (mode === 'monorepo') return 'Monorepo';
-  if (mode === 'wujie') return '微前端';
   if (mode === 'iframe') return 'iframe';
   return '基座';
 }

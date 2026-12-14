@@ -1,12 +1,9 @@
 import { defineComponent, h, KeepAlive } from 'vue';
-import WujieVue from 'wujie-vue3';
 import { MONOREPO_COMPONENT_MAP } from '@/config/monorepoRegistry';
 import OverviewPage from '@/pages/overview/OverviewPage';
-import { globalContext } from '@/stores/useAppStore';
 import {
   dispatchMenuAction,
   reloadMenus,
-  resolveEntryUrl,
   resolveIframeUrl,
   setIframeRef,
   syncContextToIframe,
@@ -23,7 +20,6 @@ export default defineComponent({
       activeTab,
       aliveMonorepoNames,
       flatMenuItems,
-      navParamsMap,
       showMenuConfigModal,
     } = usePortalStore();
 
@@ -53,31 +49,15 @@ export default defineComponent({
               );
             }
 
-            if (mode === 'wujie') {
-              return (
-                <div key={tab.id} v-show={isVisible} class="pfdt-portal-micro-container">
-                  <WujieVue
-                    width="100%"
-                    height="100%"
-                    name={tab.id}
-                    url={resolveEntryUrl(tab.runtime?.entry)}
-                    sync={Boolean(tab.runtime?.syncRoute)}
-                    alive={tab.action?.keepAlive !== false}
-                    props={{ context: globalContext, navParams: navParamsMap[tab.id] || {} }}
-                  />
-                </div>
-              );
-            }
-
             if (mode === 'iframe') {
               return (
                 <div key={tab.id} v-show={isVisible} class="pfdt-portal-iframe-container">
                   <iframe
-                    ref={(el) => setIframeRef(tab.id, el)}
+                    ref={(el) => setIframeRef(tab.id, tab.id, el)}
                     src={resolveIframeUrl(tab.runtime?.entry, tab.id)}
                     sandbox={tab.runtime?.sandbox || undefined}
                     class="pfdt-portal-tool-iframe"
-                    title="iframe diagnostic tool"
+                    title={tab.title}
                     onLoad={() => syncContextToIframe(tab.id)}
                   />
                 </div>

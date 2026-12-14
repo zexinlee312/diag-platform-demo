@@ -1,13 +1,10 @@
 import { defineComponent, h } from 'vue';
 import { ElDrawer } from 'element-plus';
-import WujieVue from 'wujie-vue3';
 import MenuIcon from '@/components/pure/MenuIcon/MenuIcon';
 import ModeBadge from '@/components/pure/ModeBadge/ModeBadge';
 import { MONOREPO_COMPONENT_MAP } from '@/config/monorepoRegistry';
-import { globalContext } from '@/stores/useAppStore';
 import {
   onDrawerClosed,
-  resolveEntryUrl,
   resolveIframeUrl,
   setIframeRef,
   syncContextToIframe,
@@ -18,7 +15,7 @@ import './ToolDrawer.scss';
 export default defineComponent({
   name: 'ToolDrawer',
   setup() {
-    const { drawerVisible, drawerTool, navParamsMap } = usePortalStore();
+    const { drawerVisible, drawerTool } = usePortalStore();
 
     return () => {
       const tool = drawerTool.value;
@@ -46,23 +43,13 @@ export default defineComponent({
         >
           {tool && (
             <div class="pfdt-portal-drawer-content">
-              {tool.runtime?.mode === 'wujie' ? (
-                <WujieVue
-                  width="100%"
-                  height="100%"
-                  name={`drawer-${tool.id}`}
-                  url={resolveEntryUrl(tool.runtime.entry)}
-                  sync={false}
-                  alive={false}
-                  props={{ context: globalContext, navParams: navParamsMap[tool.id] || {} }}
-                />
-              ) : tool.runtime?.mode === 'iframe' ? (
+              {tool.runtime?.mode === 'iframe' ? (
                 <iframe
-                  ref={(el) => setIframeRef('__drawer__', el)}
+                  ref={(el) => setIframeRef('__drawer__', tool.id, el)}
                   src={resolveIframeUrl(tool.runtime.entry, tool.id)}
                   sandbox={tool.runtime.sandbox || undefined}
                   class="pfdt-portal-tool-iframe"
-                  title="drawer iframe tool"
+                  title={tool.title}
                   onLoad={() => syncContextToIframe('__drawer__')}
                 />
               ) : tool.runtime?.mode === 'monorepo' && monorepoComp ? (

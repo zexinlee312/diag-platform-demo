@@ -1,14 +1,14 @@
 {
   "name": "diag-platform-demo",
   "private": true,
-  "version": "1.0.0",
-  "description": "统一应用中心 + 多类型诊断工具混合接入架构 Demo（Vue3 基座 + Wujie 微前端 + iframe + 统一通信 SDK）",
+  "version": "2.0.0",
+  "description": "统一应用中心 + Monorepo & 双 iframe 混合接入与统一 TS SDK 跨应用通信 Demo",
   "scripts": {
-    "dev": "concurrently -n portal,log,metrics,terminal -c cyan,green,yellow,magenta \"pnpm --filter @diag/portal dev\" \"pnpm --filter @diag/tool-log dev\" \"pnpm --filter @diag/tool-metrics dev\" \"pnpm --filter @diag/tool-terminal dev\"",
+    "dev": "concurrently -n portal,inspector,terminal -c cyan,yellow,magenta \"pnpm --filter @diag/portal dev\" \"pnpm --filter @diag/tool-inspector dev\" \"pnpm --filter @diag/tool-terminal dev\"",
     "dev:portal": "pnpm --filter @diag/portal dev",
-    "dev:log": "pnpm --filter @diag/tool-log dev",
-    "dev:metrics": "pnpm --filter @diag/tool-metrics dev",
-    "dev:terminal": "pnpm --filter @diag/tool-terminal dev"
+    "dev:inspector": "pnpm --filter @diag/tool-inspector dev",
+    "dev:terminal": "pnpm --filter @diag/tool-terminal dev",
+    "typecheck": "pnpm --filter @diag/sdk typecheck && pnpm --filter @diag/portal typecheck && pnpm --filter @diag/tool-inspector typecheck && pnpm --filter @diag/tool-terminal typecheck"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

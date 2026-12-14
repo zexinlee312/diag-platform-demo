@@ -22,8 +22,9 @@ export default defineComponent({
             ）与二次确认指令（<code>dispatch_command</code>）。
           </li>
           <li>
-            <b>三层接入全链路联动</b>：打开「节点健康体检 (Monorepo)」点击联动 →「日志检索诊断
-            (Vue 3 Wujie)」点击 Trace →「链路与指标诊断 (React 18 Wujie)」。
+            <b>跨应用联动（Monorepo ↔ iframe#1 ↔ iframe#2）</b>：在「事件与抓包诊断台 (iframe#1)」点击{' '}
+            <code>RPC 查询终端状态</code> 或 <code>唤醒终端执行</code>，主应用中继 Hub 会自动唤醒{' '}
+            「Web 诊断终端 (iframe#2)」并完成双向 RPC 回传与 Pub/Sub 全平台广播。
           </li>
         </ol>
       </div>

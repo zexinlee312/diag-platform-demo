@@ -26,8 +26,8 @@ export default defineComponent({
             <h2 class="pfdt-portal-hero-title">统一诊断应用中心</h2>
             <p class="pfdt-portal-hero-desc">
               基于参考工程的 <b>Navigation Drawer / Rail 双态侧栏 + Tonal Surface</b>{' '}
-              规范打造，菜单树完全由后端元数据驱动，按需调度 <code>Monorepo</code>、
-              <code>Wujie 微前端</code> 与 <code>iframe</code> 三类诊断工具。
+              规范打造，菜单树完全由后端元数据驱动，通过 <code>@diag/sdk (TypeScript v2)</code>{' '}
+              统一调度 <code>Monorepo</code> 与多个独立 <code>iframe</code> 工具，支持跨 iframe 双向 RPC 与 Pub/Sub 广播联动。
             </p>
           </div>
           <div class="pfdt-portal-hero-actions">

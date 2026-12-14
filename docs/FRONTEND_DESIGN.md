@@ -1,8 +1,8 @@
 # DiagHub 统一诊断应用中心 — 前端详细设计文档
 
-> **文档版本**：v1.0  
-> **适用仓库**：`diag-platform-demo`（`main` 分支）  
-> **技术栈**：pnpm Workspace Monorepo · Vue 3.5（TSX） · TypeScript 5.8 · Element Plus 2.9 · Wujie（`wujie-vue3`） · Vite 6 · SCSS（Material Design 3）
+> **文档版本**：v2.0  
+> **适用仓库**：`diag-platform-demo`（`main` 分支，Wujie 微前端版本已归档至 `archive/wujie-microfrontend`）  
+> **技术栈**：pnpm Workspace Monorepo · Vue 3.5（TSX） · TypeScript 5.8 · Element Plus 2.9 · Vite 6 · SCSS（Material Design 3）
 
 ---
 
@@ -10,17 +10,16 @@
 
 ### 1.1 产品定位
 
-**DiagHub** 定位为「统一诊断应用中心 + 多类型诊断工具工作台」，面向约 1000 名研发与运维人员，用于聚合自研诊断工具（节点健康体检、日志检索、链路与指标）、原生 Web 终端、第三方排障系统及运维快捷指令，提供统一的导航菜单、全局诊断上下文（集群 / 节点 / 时间窗）与无缝工具切换体验。
+**DiagHub** 定位为「统一诊断应用中心 + 多类型诊断工具工作台」，面向约 1000 名研发与运维人员，用于聚合内置诊断模块（节点健康体检）、多个独立部署或第三方 `iframe` 工具（实时事件与抓包诊断台、Web 诊断终端）以及运维快捷指令，提供统一的导航菜单、全局诊断上下文（集群 / 节点 / 时间窗）与跨工具无缝联动体验。
 
-### 1.2 核心架构决策：三层混合接入
+### 1.2 核心架构决策：Monorepo + 双态 iframe 混合接入
 
-单一微前端或单一 `iframe` 均无法同时兼顾开发效率、跨框架兼容性与强隔离安全性。因此前端采用 **Monorepo 直引 + Wujie 微前端 + iframe 嵌套** 的三层混合接入模型，各接入模式由后端下发的菜单配置动态驱动：
+当前在 `main` 分支上精简了微前端沙箱层（原 `Wujie` 三层架构已完整备份至 `archive/wujie-microfrontend`），聚焦 **Monorepo 内部子包 + iframe 独立容器** 的双层务实架构，各接入模式由后端菜单数据动态驱动：
 
 | 接入层 | 技术实现 | 适用场景 | 核心收益 |
 | :--- | :--- | :--- | :--- |
 | **内聚模块层 (`monorepo`)** | pnpm `workspace:*` 源码直引 + `defineAsyncComponent` 懒加载 + `<KeepAlive>` | 强耦合平台上下文、轻量 Vue 3 业务模块（如 `tool-health`） | 零跨域开销、秒级切换、共享 UI 与类型定义 |
-| **微前端层 (`wujie`)** | `wujie-vue3`（Proxy 沙箱 + Shadow DOM 样式隔离 + 预加载 / 保活） | 独立开发/部署、跨框架的自研工具（如 Vue 3 `tool-log`、React 18 `tool-metrics`） | 技术栈无关、CSS 完全隔离、子应用可独立发版 |
-| **强隔离层 (`iframe`)** | 原生 `<iframe>` + `sandbox` 白名单 + `postMessage` 桥接 | 第三方外链系统、Web 诊断终端（`tool-terminal`）、临时兜底降级 | 最高安全边界、无需子应用改造即可即插即用 |
+| **强隔离独立层 (`iframe`)** | 原生 `<iframe>` + `sandbox` 白名单 + `@diag/sdk`（`postMessage` 中继） | 独立开发/发版服务、异构技术栈、第三方系统与高隔离终端（`tool-inspector`、`tool-terminal`） | 最高安全与样式隔离边界、天然支持多实例跨域/同域互通 |
 
 ---
 
@@ -32,35 +31,34 @@
 
 ```text
 frontend/
-├── package.json                  # 根脚本（concurrently 一键并发拉起 4 个应用）
-├── pnpm-workspace.yaml           # Workspace 定义与 esbuild 显式构建白名单
-├── .npmrc                        # strict-dep-builds=false 兼容 pnpm v10+/v12
+├── package.json                  # 根脚本（concurrently 一键拉起 portal / inspector / terminal + typecheck）
+├── pnpm-workspace.yaml           # Workspace 定义与 strictDepBuilds / esbuild 配置
+├── .npmrc                        # 兼容 pnpm v12 依赖构建策略
 ├── apps/
 │   ├── portal/                   # [5173] 主应用基座（Vue 3 TSX + Element Plus + M3）
-│   ├── tool-log/                 # [5174] 日志检索诊断（Vue 3，Wujie 接入，base: /micro/tool-log/）
-│   ├── tool-metrics/             # [5175] 链路指标诊断（React 18，Wujie 接入，base: /micro/tool-metrics/）
-│   └── tool-terminal/            # [5176] Web 诊断终端（原生 JS，iframe 接入，base: /embed/tool-terminal/）
+│   ├── tool-inspector/           # [5177] 实时事件与抓包诊断台（TypeScript，iframe #1，Tab 接入）
+│   └── tool-terminal/            # [5176] Web 诊断终端（TypeScript，iframe #2，抽屉/Tab 接入）
 └── packages/
-    ├── diag-sdk/                 # @diag/sdk 统一运行期通信与模式探测 SDK
+    ├── diag-sdk/                 # @diag/sdk (TypeScript v2) 统一跨应用通信与 PortalHub 中枢
     └── tool-health/              # @diag/tool-health 节点健康体检（Monorepo 内部子包）
 ```
 
 ### 2.2 依赖与构建治理
 
-- **内部协议**：主应用 `apps/portal/package.json` 通过 `"@diag/sdk": "workspace:*"` 与 `"@diag/tool-health": "workspace:*"` 引用内部包，本地开发实时热更新，无需提前发包。
+- **内部协议**：`apps/portal`、`apps/tool-inspector`、`apps/tool-terminal` 与 `packages/tool-health` 均通过 `"@diag/sdk": "workspace:*"` 直接引用 `@diag/sdk` 的 TypeScript 源码与类型导出，开发期零额外打包延迟，同时支持 `pnpm --filter @diag/sdk build` 独立产出生态可用的 `dist/*.js` + `.d.ts`。
 - **构建产物隔离**：`apps/*` 各自产出独立的静态资源目录（按 `base` 路径拆分），`packages/tool-health` 随 `apps/portal` 异步分包（Chunk）按需加载。
 
 ---
 
 ## 3. 主应用分层架构与 Vue 3 TSX 组件设计
 
-主应用 `apps/portal` 采用 **Vue 3 TSX（`@vitejs/plugin-vue-jsx`）+ 模块化分层** 组织代码，避免单一 `.vue` 文件膨胀。
+主应用 `apps/portal` 采用 **Vue 3 TSX（`@vitejs/plugin-vue-jsx`）+ 模块化分层** 组织代码：
 
 ### 3.1 目录分层规范
 
 ```text
 apps/portal/src/
-├── main.tsx                      # 应用入口（注册 Element Plus、zh-cn、Roboto 字体、WujieVue）
+├── main.tsx                      # 应用入口（注册 Element Plus、zh-cn、Roboto 字体）
 ├── App.tsx                       # 顶层装配（MainLayout + 全局 Drawer / Modal / MenuDebugger）
 ├── api/                          # HTTP 请求与菜单归一化/安全工具函数（menu.ts）
 ├── models/                       # TypeScript 核心类型契约（menu.ts、portal.ts）
@@ -74,47 +72,12 @@ apps/portal/src/
     └── business/                 # 业务浮层组件（ToolDrawer、GlobalModal、MenuConfigDebugger）
 ```
 
-### 3.2 布局组件树与职责拆解
-
-```mermaid
-flowchart TD
-    App["App.tsx"] --> ML["MainLayout (.pfdt-portal-layout-root)"]
-    App --> TD["ToolDrawer (右侧抽屉式工具容器)"]
-    App --> GM["GlobalModal (子应用跨屏弹窗)"]
-    App --> MCD["MenuConfigDebugger (菜单 JSON 在线调试器)"]
-
-    ML --> SN["SideNav (侧栏抽屉/Rail 导航)"]
-    ML --> WC["WorkspaceColumn"]
-
-    SN --> BH["BrandHeader"]
-    SN --> MTN["MenuTreeNode (递归嵌套树)"]
-    SN --> FSM["FloatingSubMenu (收起态悬停浮层)"]
-
-    WC --> TB["TopBar (顶栏)"]
-    WC --> MC["MainCanvas"]
-
-    TB --> CF["ContextFilters (集群/节点/时间窗)"]
-    TB --> TS["ThemeSwitch (Light/Dark 切换)"]
-
-    MC --> PB["PageBreadcrumb (动态面包屑)"]
-    MC --> WT["WorkspaceTabs (多标签栏)"]
-    MC --> TV["ToolViewport (多模运行时视口)"]
-```
-
-- **`SideNav`（双态导航引擎）**：
-  - **展开态（`240px`，Navigation Drawer）**：展示完整的系统标识、多级分组折叠树、徽章（`NEW` / `抽屉`）与底部「菜单配置管理」入口。
-  - **收起态（`80px`，M3 Navigation Rail）**：仅渲染图标胶囊 + `shortTitle` 短标签；遇到 `group` 节点时，通过 `hover` / `click` 弹出 `FloatingSubMenu` 悬浮二级菜单，并支持点击外部或按 `Escape` 键自动关闭。
-- **`TopBar` & `ContextFilters`**：启动时调用 `GET /api/portal/context/options` 加载集群、节点与时间窗字典（接口不可用时自动回退内置默认选项），维护全局筛选上下文与明暗主题切换。
-- **`PageBreadcrumb` & `WorkspaceTabs`**：面包屑由当前激活 `toolId` 从后端菜单树实时反向推导；多标签栏支持切换与关闭（关闭 Wujie 标签时调用 `destroyApp(id)` 释放沙箱资源）。
-
-### 3.3 状态管理设计（`stores/`）
-
-主应用不引入额外重型状态库，直接使用 Vue 3 原生响应式 API 拆分为两个职责正交的 Store：
+### 3.2 状态管理设计（`stores/`）
 
 | Store | 管理状态 | 持久化 / 副作用 |
 | :--- | :--- | :--- |
 | `useAppStore.ts` | `sidebarCollapsed`、`globalContext`（`cluster`, `node`, `timeRange`, `theme`, `operator`） | `localStorage` 持久化主题与侧栏折叠态；同步 `document.documentElement.dataset.theme` 与 `.dark` 类 |
-| `usePortalStore.ts` | `menuVersion`、`menuTree`、`menuIndex`（`Map<string, MenuNode>`）、`expandedMap`、`openTabs`、`activeToolId`、`navParamsMap`、`drawerVisible` / `drawerTool`、`globalModal`、`showMenuConfigModal` | 初始化 `diag-sdk` Monorepo Bridge、绑定 `Wujie` / `postMessage` 全局事件总线、监听 `globalContext` 深度变更并全渠道广播 |
+| `usePortalStore.ts` | `menuVersion`、`menuTree`、`menuIndex`、`expandedMap`、`openTabs`、`activeToolId`、`navParamsMap`、`drawerVisible` / `drawerTool`、`globalModal`、`showMenuConfigModal` | 托管 `@diag/sdk` `initPortalHub()` 中继实例、iframe 注册注销、Tab 生命周期事件 (`activated`/`deactivated`/`beforeDestroy`) 与 Host RPC 分发 |
 
 ---
 
@@ -122,12 +85,10 @@ flowchart TD
 
 ### 4.1 菜单数据模型（`models/menu.ts`）
 
-菜单树由后端接口下发，前端通过严格的类型契约驱动 UI 渲染、路由行为与容器选型：
-
 ```ts
 export type MenuNodeType = 'group' | 'item';
 export type MenuActionType = 'open_tab' | 'open_drawer' | 'external_link' | 'dispatch_command';
-export type MenuRuntimeMode = 'builtin' | 'monorepo' | 'wujie' | 'iframe';
+export type MenuRuntimeMode = 'builtin' | 'monorepo' | 'iframe';
 
 export interface MenuNode {
   id: string;
@@ -135,7 +96,7 @@ export interface MenuNode {
   title: string;
   shortTitle?: string;      // Navigation Rail 收起态 2~4 字短标签
   subtitle?: string;
-  icon?: string;            // 支持 Element Plus 映射图标名或 http(s):// / / 远程 SVG URL
+  icon?: string;            // Element Plus 图标名或远程 SVG URL
   badge?: { text: string; tone?: 'info' | 'warn' };
   order?: number;
   visible?: boolean;
@@ -146,85 +107,58 @@ export interface MenuNode {
 }
 ```
 
-### 4.2 四种交互行为分发机制（`dispatchMenuAction`）
+### 4.2 四种交互行为与热更新调试
 
-```mermaid
-flowchart LR
-    Click["点击菜单项 MenuNode"] --> Merge["合并参数: defaultParams + overrideParams"]
-    Merge --> Switch{"action.type"}
-    Switch -->|"open_tab"| Tab["openInTab() · 检查 LRU 上限(5) · 激活工作区 Tab"]
-    Switch -->|"open_drawer"| Drawer["设置 drawerTool & drawerVisible=true · 右侧滑出 ElDrawer"]
-    Switch -->|"external_link"| Ext["interpolateUrl() 替换 {{cluster}}/{{node}} · isSafeHttpUrl 校验 · window.open"]
-    Switch -->|"dispatch_command"| Cmd["如有 confirmText 先弹 ElMessageBox · 执行指令并弹 GlobalModal/提示"]
-```
-
-- **模板变量插值（`interpolateUrl`）**：支持在 `runtime.entry` 与 `action.url` 中嵌入 `{{cluster}}`、`{{node}}`、`{{timeRange}}`，经 `encodeURIComponent` 编码后动态注入当前全局上下文。
-- **外链协议白名单（`isSafeHttpUrl`）**：仅放行 `/` 相对路径以及 `http:` / `https:` 协议，拦截 `javascript:` 等危险协议。
-- **配置热更新与在线调试（`MenuConfigDebugger.tsx`）**：管理员可在浏览器内直接编辑菜单 JSON 或应用内置预设（切换打开方式、降级 Wujie 为 iframe、追加远程 SVG 图标工具），提交后调用 `PUT /api/portal/menus/tree` 持久化并无刷新更新左侧菜单与面包屑。
+- 支持 `open_tab`（工作区页签 + `MAX_ALIVE_TABS = 5` LRU 淘汰）、`open_drawer`（右侧滑出抽屉）、`external_link`（`interpolateUrl` 模板插值 + `isSafeHttpUrl` 协议白名单校验）、`dispatch_command`（支持 `confirmText` 二次确认）。
+- **菜单配置调试器（`MenuConfigDebugger.tsx`）**：支持在线编辑 JSON 或应用预设（例如将「Web 终端」改为 `open_tab`、将「事件诊断台」切为抽屉模式、动态添加远程 SVG 图标工具），保存后写入 PostgreSQL 并无刷新热更新界面。
 
 ---
 
-## 5. 三层应用接入容器与 `@diag/sdk` 通信协议
+## 5. TypeScript `@diag/sdk` v2 统一跨应用通信方案
 
-### 5.1 多模运行时渲染调度（`ToolViewport.tsx` & `ToolDrawer.tsx`）
+### 5.1 总体架构：Facade + Transport Adapter + PortalHub
 
-`ToolViewport` 遍历 `openTabs`，按 `tab.runtime.mode` 分发挂载策略：
-
-1. **`builtin`**：渲染基座内置页面（如 `OverviewPage`），通过 `v-show` 控制显隐。
-2. **`wujie`**：渲染 `<WujieVue name={tab.id} url={...} sync={syncRoute} alive={keepAlive !== false} props={{ context, navParams }} />`，支持按配置预加载与状态保活。
-3. **`iframe`**：渲染 `<iframe src={resolveIframeUrl(...)} sandbox={runtime.sandbox} />`，并在 `onLoad` 时立即执行一次 `postMessage` 上下文同步，消除首屏竞态。
-4. **`monorepo`**：从 `config/monorepoRegistry.ts` 的 `MONOREPO_COMPONENT_MAP` 查找异步组件（`defineAsyncComponent(() => import('@diag/tool-health'))`），包裹在 `<KeepAlive include={aliveMonorepoNames.value}>` 中实现组件级保活；若后端下发的 `componentKey` 未在基座注册，自动展示降级引导卡片，提示可通过修改后端配置切换为 `iframe` 兜底。
-
-### 5.2 Tab 保活与内存治理
-
-- `usePortalStore` 定义硬上限 **`MAX_ALIVE_TABS = 5`**。
-- 打开新 Tab 达到上限时，自动按 FIFO 驱逐一个非 `overview` 且非当前激活的 Tab，并触发清理（对 `wujie` 模式显式调用 `destroyApp(id)`，对 `iframe` 模式清理 DOM 引用），避免多工具长期驻留导致浏览器内存膨胀。
-
-### 5.3 `@diag/sdk` 统一通信契约（`packages/diag-sdk/index.js`）
-
-子工具只需调用 `const client = createToolClient(toolId)`，即可零感知底层载体差异。SDK 按优先级探测运行环境并自适应通信通道：
+为使 **Monorepo 子包、`iframe` 与（兼容预留的）Wujie 微前端** 共享完全一致的开发接口，并支持 **两个 `iframe` 之间安全通信**，`packages/diag-sdk` 采用 **Hub-and-Spoke（主应用中继）** 架构重构为严格 TypeScript 包：
 
 ```text
-window.__POWERED_BY_WUJIE__  ──▶ wujie 模式（通过 window.$wujie.props / bus.$on / bus.$emit）
-window.parent !== window     ──▶ iframe 模式（通过 window.postMessage + 加载后主动发送 REQUEST_CONTEXT）
-window.__DIAG_MONOREPO_BRIDGE__ ▶ monorepo 模式（通过主应用 initMonorepoBridge 注入的内存回调桥）
-否则                          ──▶ standalone 独立开发模式（注入 DEFAULT_MOCK_CONTEXT，console/alert 模拟）
+packages/diag-sdk/src/
+├── types.ts                      # DiagEnvelope v2 信封、GlobalContext、RPC/PubSub/Lifecycle 接口定义
+├── envelope.ts                   # 信封工厂、协议标识 ('diag-bridge' v2.0) 与格式校验
+├── transports/
+│   ├── base.ts                   # TransportAdapter 统一通道接口
+│   ├── monorepo.ts               # 基于内存 Bridge 的零拷贝直连通道
+│   ├── iframe.ts                 # 基于 postMessage + Origin 白名单 + source 校验的跨帧通道
+│   ├── wujie.ts                  # Wujie 协议兼容适配器（保留接口，无运行时包依赖）
+│   └── standalone.ts             # 脱离宿主独立运行时的 Mock 与 Host RPC 仿真通道
+├── client.ts                     # createToolClient() 子应用端 Facade（RPC 超时、retain 缓存、dispose 清理）
+├── hub.ts                        # initPortalHub() 宿主中继中枢（Origin 校验、离线队列、唤醒、Topic 保留）
+└── index.ts                      # 统一导出
 ```
 
-**统一暴露能力清单**：
-- `client.getContext()` / `client.onContextChange(cb)`：读取与实时订阅基座全局上下文（集群、节点、时间窗、主题、操作人）。
-- `client.getNavParams()` / `client.onNavParams(cb)`：获取菜单默认参数或跨工具联动参数（兼容 URL Query 初始化读取）。
-- `client.navigateToTool(targetToolId, params)`：从当前工具联动跳转至另一工具并传参（如从「链路诊断」一键携带 `traceId` 跳转「日志检索」）。
-- `client.notify(level, message)`：触发主应用顶层 `ElMessage` 全局提示。
-- `client.openGlobalModal(title, content, meta)`：突破 iframe / Shadow DOM 裁剪限制，由主应用 `GlobalModal` 在视口顶层统一弹出详情框。
+### 5.2 四大核心通信能力
+
+1. **握手消抖与上下文/联动同步（`BRIDGE_READY` + `CONTEXT_SYNC` + `NAVIGATE_TOOL`）**：
+   - 子应用 `createToolClient(toolId)` 在 `queueMicrotask` 中发送 `BRIDGE_READY` 握手，确保同步注册的回调与 RPC 处理器全部就位后再由 `PortalHub` 补发当前上下文、`pendingNavParams` 与队列消息，彻底消除首屏竞态。
+2. **跨应用点对点消息与自动唤醒（`sendToTool` / `onToolMessage`）**：
+   - 支持 `deliverMode: 'if_alive' | 'queue' | 'wake_up'`。
+   - 典型场景：`iframe #1`（`tool-inspector`）向 `iframe #2`（`tool-terminal`）发送 `RUN_DIAG_CMD` 并指定 `wake_up`，若终端抽屉未打开，主应用自动唤醒打开终端并投递执行命令。
+3. **跨容器双向 RPC（`requestTool` / `handleToolRequest` & `requestHost`）**：
+   - 基于 `correlationId` 匹配异步回包，支持可配置超时（默认 `5000ms`）与异常透传：
+   - **子 ↔ 子 RPC**：`tool-inspector` (`iframe #1`) 与 `tool-terminal` (`iframe #2`) 可互相调用 `GET_TERMINAL_STATE` / `GET_INSPECTOR_SUMMARY` 实时获取对方状态（支持 `wake_up` 自动唤起对端后再返回结果）。
+   - **子 → 主 Host RPC**：内置 `auth.getAccessToken`、`ui.confirm`（映射主应用 `ElMessageBox.confirm`）与 `context.patch`（子应用反向修改顶栏全局筛选器）。
+4. **跨容器 Pub/Sub 广播与黏性保留（`publish` / `subscribe`）**：
+   - 支持 `publish(topic, data, { retain: true })`。当 `tool-inspector`、`tool-terminal` 或 `tool-health` 任一端发布 `diag:incident` 告警时，不仅全部在线工具实时收到广播，**后续才被懒加载/新打开的 Monorepo 模块或 iframe 也能在订阅时立即收到最近一次保留告警**。
 
 ---
 
 ## 6. Material Design 3 视觉系统与样式工程规范
 
-### 6.1 设计 Token 与主题桥接
-
-- **双层 Token 架构**（`assets/style/tokens.scss`）：
-  - 定义完整的 M3 标准色板与圆角 Token（`--md-sys-color-*`、`--md-sys-shape-corner-*`）及亮/暗双主题映射（`[data-theme='light']` / `[data-theme='dark']`）。
-  - 将 M3 Token 直接桥接至 Element Plus CSS 变量（`--el-color-primary`、`--el-bg-color`、`--el-fill-color-*`、`--el-text-color-*`、`--el-border-color*`），确保 Element Plus 组件与自定义 TSX 组件视觉完全一致。
-- **SCSS 公共抽象**（`assets/style/variables.scss`）：通过 `vite.config.ts` 的 `css.preprocessorOptions.scss.additionalData` 自动注入所有 SCSS 文件，提供间距（4px/8dp 栅格）、圆角、Roboto 字体阶梯 Mixin、M3 动效曲线（`$motion-easing-standard: cubic-bezier(0.2, 0, 0, 1)`）及布局尺寸常量（`$sidebar-width: 240px`、`$sidebar-collapsed-width: 80px`、`$topbar-height: 60px`）。
-
-### 6.2 `.pfdt-portal-*` 样式命名空间约束
-
-- 为彻底避免主应用样式污染微前端容器或与子模块冲突，主应用所有自定义 CSS 类名统一强制以 **`.pfdt-portal-`** 为前缀（如 `.pfdt-portal-layout-root`、`.pfdt-portal-sidebar`、`.pfdt-portal-rail-item`、`.pfdt-portal-dialog`）。
-- 每个 TSX 组件配套同名 `.scss` 样式文件，实现组件级内聚维护。
+- **双层 Token 架构**（`assets/style/tokens.scss`）：定义 `--md-sys-color-*` / `--md-sys-shape-corner-*` 并桥接 Element Plus 变量，包含完整亮/暗色对比度 Token（如 `--md-sys-color-on-error-container`）。
+- **`.pfdt-portal-*` 命名空间**：主应用所有自定义样式统一强制以 `.pfdt-portal-` 为前缀，配合同名 `.scss` 文件实现组件级隔离。
 
 ---
 
 ## 7. 前后端联调、容错与部署策略
 
-### 7.1 同域代理与离线兜底
-
-- **开发环境代理**（`apps/portal/vite.config.ts`）：主应用监听 `5173`，将 `/micro/tool-log` → `5174`、`/micro/tool-metrics` → `5175`、`/embed/tool-terminal` → `5176`、`/api` → `8000`（FastAPI），实现全链路同域免跨域联调。
-- **离线容错降级**（`api/menu.ts`）：当 `GET /api/portal/menus`、`PUT /api/portal/menus/tree` 或 `POST /api/portal/menus/reset` 因后端未启动而失败时，自动捕获异常并回退到 `DEFAULT_MOCK_MENU_PAYLOAD` / 内存副本，保证纯前端演示可独立运行。
-
-### 7.2 生产网关部署要点
-
-参考仓库根目录 [nginx.conf.example](file:///home/antigravity/diag-platform-demo/nginx.conf.example)：
-1. 通过 Nginx 单一域名（如 `diag.example.com`）聚合 `/`（portal）、`/micro/*`（wujie 子应用）、`/embed/*`（iframe 工具）与 `/api/`（后端接口），消除生产环境第三方 Cookie / 跨域限制。
-2. 各子应用独立构建部署，与基座彻底解耦发版；建议在 Nginx 对 `index.html` 配置 `Cache-Control: no-cache`，静态资源启用内容哈希长期缓存。
+- **开发环境代理**（`apps/portal/vite.config.ts`）：`5173` 统一反代 `/embed/tool-inspector` → `5177`、`/embed/tool-terminal` → `5176`、`/api` → `8000`（FastAPI），全链路同域免跨域。
+- **离线容错**：后端不可达时，[api/menu.ts](file:///home/antigravity/diag-platform-demo/frontend/apps/portal/src/api/menu.ts) 自动回退内存兜底菜单保证纯前端可用；生产环境通过 [nginx.conf.example](file:///home/antigravity/diag-platform-demo/nginx.conf.example) 统一单域名聚合。

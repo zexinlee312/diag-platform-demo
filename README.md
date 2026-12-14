@@ -1,8 +1,9 @@
 # DiagHub · 统一诊断应用中心全栈打样工程 (`main` 分支)
 
-前后端同仓架构打样，演示 **Vue 3 TSX + Element Plus + Material Design 3 多前端混合架构** 与 **Python + FastAPI + PostgreSQL 模块化单体后端** 的完整闭环。
+前后端同仓架构打样，演示 **Vue 3 TSX + Element Plus + Material Design 3（Monorepo + 双 iframe 跨应用通信）** 与 **Python + FastAPI + PostgreSQL 模块化单体后端** 的完整闭环。
 
 > **其他保留参考分支**：
+> * `archive/wujie-microfrontend`：含 Wujie 微前端（Vue 3 `tool-log` + React 18 `tool-metrics`）的完整三层架构存档
 > * `feat/iframe-edition`：纯 iframe 前端接入方案（无微前端框架）
 > * `archive/microservices-backend`：FastAPI 多微服务拆分版后端（3 服务 + 3 独立数据库）
 
@@ -15,12 +16,11 @@ diag-platform-demo/
 ├── frontend/                       # pnpm Monorepo 前端工程
 │   ├── apps/
 │   │   ├── portal/                 # [5173] Vue 3 TSX + Element Plus + M3 主应用基座
-│   │   ├── tool-log/               # [5174] Vue 3 日志诊断服务（Wujie 微前端）
-│   │   ├── tool-metrics/           # [5175] React 18 链路诊断服务（Wujie 异构微前端）
-│   │   └── tool-terminal/          # [5176] 原生 JS Web 终端（iframe 零改造接入）
+│   │   ├── tool-inspector/         # [5177] TypeScript 实时事件与抓包诊断台（iframe #1，Tab 接入）
+│   │   └── tool-terminal/          # [5176] TypeScript Web 诊断终端（iframe #2，抽屉/Tab 接入）
 │   └── packages/
-│       ├── diag-sdk/               # 统一跨应用通信 SDK
-│       └── tool-health/            # Monorepo 内部业务子包（懒加载 + KeepAlive）
+│       ├── diag-sdk/               # @diag/sdk (TypeScript v2)：统一跨应用消息/RPC/PubSub SDK
+│       └── tool-health/            # @diag/tool-health：Monorepo 内部业务子包（懒加载 + KeepAlive）
 └── backend/                        # Python + FastAPI + PostgreSQL 模块化单体后端
     ├── requirements.txt            # 单 venv 依赖清单
     ├── .env.example

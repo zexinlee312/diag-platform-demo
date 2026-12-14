@@ -7,7 +7,6 @@ import type { MenuNode } from '@/models/menu';
 function resolveTagType(item: MenuNode): 'primary' | 'success' | 'warning' | 'info' {
   const mode = item.runtime?.mode;
   if (mode === 'monorepo') return 'primary';
-  if (mode === 'wujie') return 'success';
   if (mode === 'iframe') return 'warning';
   return 'info';
 }

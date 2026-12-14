@@ -49,14 +49,14 @@ export default defineComponent({
       });
     };
 
-    const presetLogAsIframe = () => {
+    const presetInspectorToDrawer = () => {
       mutateDraftTree((list) => {
         const walk = (nodes: MenuNode[]) => {
           for (const n of nodes) {
-            if (n.id === 'tool-log') {
-              n.runtime = { mode: 'iframe', entry: '/micro/tool-log/' };
-              n.subtitle = '已动态降级为 iframe 模式';
-              n.badge = { text: 'IFRAME', tone: 'warn' };
+            if (n.id === 'tool-inspector') {
+              n.action = { type: 'open_drawer', drawerWidth: '720px' };
+              n.subtitle = '已动态改为右侧抽屉模式';
+              n.badge = { text: '抽屉', tone: 'warn' };
             }
             if (n.children) walk(n.children);
           }
@@ -134,8 +134,8 @@ export default defineComponent({
           <ElButton size="small" class="pfdt-portal-btn" onClick={presetTerminalAsTab}>
             预设1: 把「Web终端」改为 open_tab
           </ElButton>
-          <ElButton size="small" class="pfdt-portal-btn" onClick={presetLogAsIframe}>
-            预设2: 把「日志诊断」切为 iframe 模式
+          <ElButton size="small" class="pfdt-portal-btn" onClick={presetInspectorToDrawer}>
+            预设2: 把「事件诊断台」切为抽屉模式
           </ElButton>
           <ElButton size="small" class="pfdt-portal-btn" onClick={presetAppendRemoteIconItem}>
             预设3: 新增远程图标工具
