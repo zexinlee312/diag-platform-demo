@@ -1,5 +1,5 @@
 from functools import lru_cache
-from typing import List
+from typing import Dict, List
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,6 +16,12 @@ class Settings(BaseSettings):
     cors_origins: List[str] = ["*"]
     database_url: str = "postgresql+asyncpg://diag:diag_pass@127.0.0.1:5432/diag_db"
     port: int = 8000
+    s2s_strict: bool = False
+    s2s_app_secrets: Dict[str, str] = {
+        "tool-inspector": "dev-secret-inspector",
+        "tool-terminal": "dev-secret-terminal",
+        "tool-health": "dev-secret-health",
+    }
 
 
 @lru_cache

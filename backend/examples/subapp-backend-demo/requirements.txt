@@ -1,0 +1,6 @@
+# Python 3.9+ 兼容依赖
+fastapi>=0.115.0,<0.129.0
+starlette>=0.40.0,<0.50.0
+uvicorn[standard]>=0.32.0,<0.40.0
+pydantic>=2.9.0,<2.14.0
+-e ../../sdk/diaghub-sdk

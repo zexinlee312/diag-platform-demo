@@ -1,10 +1,10 @@
 from datetime import datetime, timedelta, timezone
-from typing import List
+from typing import List, Optional
 from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import CurrentUser
+from app.core.auth import CurrentUser, ServiceClient
 from app.core.exceptions import AppException
 from app.modules.workspace.models import WorkspaceHandoff
 from app.modules.workspace.repository import WorkspaceRepository
@@ -40,7 +40,19 @@ class WorkspaceService:
         self,
         payload: CreateHandoffRequest,
         user: CurrentUser,
+        service_client: Optional[ServiceClient] = None,
     ) -> HandoffResponse:
+        if (
+            service_client
+            and service_client.verified
+            and service_client.app_id != payload.sourceToolId
+        ):
+            raise AppException(
+                code=30403,
+                message=f"服务身份 {service_client.app_id} 无权以 {payload.sourceToolId} 身份创建交接上下文",
+                status_code=403,
+            )
+
         now = datetime.now(timezone.utc)
         expires_at = now + timedelta(seconds=payload.ttlSeconds)
         handoff_id = f"hf_{uuid4().hex[:12]}"
@@ -61,7 +73,12 @@ class WorkspaceService:
         saved = await self.repo.create_handoff(row)
         return _to_response(saved)
 
-    async def get_handoff(self, handoff_id: str, _user: CurrentUser) -> HandoffResponse:
+    async def get_handoff(
+        self,
+        handoff_id: str,
+        _user: CurrentUser,
+        service_client: Optional[ServiceClient] = None,
+    ) -> HandoffResponse:
         row = await self.repo.get_handoff(handoff_id)
         if not row:
             raise AppException(
@@ -74,6 +91,16 @@ class WorkspaceService:
                 code=30410,
                 message=f"分析交接上下文已过期: {handoff_id}",
                 status_code=410,
+            )
+        if (
+            service_client
+            and service_client.verified
+            and service_client.app_id not in (row.target_tool_id, row.source_tool_id)
+        ):
+            raise AppException(
+                code=30403,
+                message=f"子应用 {service_client.app_id} 无权读取目标为 {row.target_tool_id} 的交接上下文",
+                status_code=403,
             )
         return _to_response(row)
 
