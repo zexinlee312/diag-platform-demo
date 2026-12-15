@@ -46,7 +46,7 @@ docker compose up -d postgres
 
 > 默认数据库 `diag_db`，账号 `diag` / `diag_pass`，端口 `5432`。
 
-### 2. 启动后端模块化单体（Python 3.9+ `venv`）
+### 2. 启动后端模块化单体（Python `venv`）
 
 ```bash
 cd backend

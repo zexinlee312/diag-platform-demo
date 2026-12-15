@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from typing import List
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,12 +40,12 @@ async def create_handoff(
     return ok(data, message="分析交接上下文已保存")
 
 
-@router.get("/handoffs", response_model=ApiResult[List[HandoffResponse]])
+@router.get("/handoffs", response_model=ApiResult[list[HandoffResponse]])
 async def list_recent_handoffs(
     limit: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     _user: CurrentUser = Depends(get_current_user),
-) -> ApiResult[List[HandoffResponse]]:
+) -> ApiResult[list[HandoffResponse]]:
     """查询近期未过期的跨应用分析交接记录。"""
     data = await WorkspaceService(db).list_recent_handoffs(limit=limit)
     return ok(data)

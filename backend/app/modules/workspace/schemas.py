@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -8,35 +10,35 @@ class DataTargetSchema(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     fileId: str = Field(..., min_length=1, max_length=128)
-    fileName: Optional[str] = Field(default=None, max_length=256)
-    format: Optional[str] = Field(default=None, max_length=32)
-    sizeBytes: Optional[int] = Field(default=None, ge=0)
-    storageUri: Optional[str] = Field(default=None, max_length=512)
-    checksum: Optional[str] = Field(default=None, max_length=128)
+    fileName: str | None = Field(default=None, max_length=256)
+    format: str | None = Field(default=None, max_length=32)
+    sizeBytes: int | None = Field(default=None, ge=0)
+    storageUri: str | None = Field(default=None, max_length=512)
+    checksum: str | None = Field(default=None, max_length=128)
 
 
 class FocusSliceSchema(BaseModel):
-    rowRange: Optional[Tuple[int, int]] = None
-    timeRange: Optional[Tuple[str, str]] = None
-    columns: Optional[List[str]] = None
-    traceId: Optional[str] = None
-    highlightKeys: Optional[List[str]] = None
+    rowRange: tuple[int, int] | None = None
+    timeRange: tuple[str, str] | None = None
+    columns: list[str] | None = None
+    traceId: str | None = None
+    highlightKeys: list[str] | None = None
 
 
 class FindingsSummarySchema(BaseModel):
-    anomalyType: Optional[str] = None
+    anomalyType: str | None = None
     severity: Literal["critical", "warning", "info"] = "info"
-    summary: Optional[str] = None
-    suspectSamples: Optional[List[Dict[str, Any]]] = Field(default=None, max_length=500)
+    summary: str | None = None
+    suspectSamples: list[dict[str, Any]] | None = Field(default=None, max_length=500)
 
 
 class HandoffContextPayloadSchema(BaseModel):
     target: DataTargetSchema
-    focus: Optional[FocusSliceSchema] = None
-    filters: Optional[Dict[str, Any]] = None
-    findings: Optional[FindingsSummarySchema] = None
-    globalContext: Optional[Dict[str, str]] = None
-    extra: Optional[Dict[str, Any]] = None
+    focus: FocusSliceSchema | None = None
+    filters: dict[str, Any] | None = None
+    findings: FindingsSummarySchema | None = None
+    globalContext: dict[str, str] | None = None
+    extra: dict[str, Any] | None = None
 
 
 class CreateHandoffRequest(BaseModel):
@@ -51,8 +53,8 @@ class HandoffResponse(BaseModel):
     sourceToolId: str
     targetToolId: str
     fileId: str
-    fileName: Optional[str] = None
-    summary: Optional[str] = None
+    fileName: str | None = None
+    summary: str | None = None
     context: HandoffContextPayloadSchema
     createdBy: str
     createdAt: datetime

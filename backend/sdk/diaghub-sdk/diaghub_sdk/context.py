@@ -1,4 +1,4 @@
-from typing import Dict, List, Mapping, Optional
+from collections.abc import Mapping
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -9,11 +9,11 @@ class UserContext(BaseModel):
 
     user_id: str = "u-admin-001"
     username: str = "platform-admin"
-    roles: List[str] = Field(default_factory=lambda: ["admin"])
-    request_id: Optional[str] = None
+    roles: list[str] = Field(default_factory=lambda: ["admin"])
+    request_id: str | None = None
 
-    def to_headers(self) -> Dict[str, str]:
-        headers: Dict[str, str] = {
+    def to_headers(self) -> dict[str, str]:
+        headers: dict[str, str] = {
             "X-User-Id": self.user_id,
             "X-Username": self.username,
             "X-User-Roles": ",".join(self.roles),

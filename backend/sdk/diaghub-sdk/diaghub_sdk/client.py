@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 import httpx
 
@@ -13,10 +13,10 @@ from diaghub_sdk.schemas import (
 
 def _build_headers(
     app_id: str,
-    app_secret: Optional[str],
-    user: Optional[UserContext],
-) -> Dict[str, str]:
-    headers: Dict[str, str] = {"X-App-Id": app_id}
+    app_secret: str | None,
+    user: UserContext | None,
+) -> dict[str, str]:
+    headers: dict[str, str] = {"X-App-Id": app_id}
     if app_secret:
         headers["X-App-Secret"] = app_secret
     ctx = user or UserContext()
@@ -63,9 +63,9 @@ def _unwrap_api_result(resp: httpx.Response) -> Any:
 def _build_create_handoff_body(
     source_tool_id: str,
     target_tool_id: str,
-    context: Union[HandoffContextPayload, Dict[str, Any]],
+    context: HandoffContextPayload | dict[str, Any],
     ttl_seconds: int,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     validated = (
         context
         if isinstance(context, HandoffContextPayload)
@@ -84,8 +84,8 @@ class _BaseClientConfig:
         self,
         base_url: str,
         app_id: str,
-        app_secret: Optional[str] = None,
-        default_user: Optional[UserContext] = None,
+        app_secret: str | None = None,
+        default_user: UserContext | None = None,
         timeout: float = 10.0,
     ):
         self.base_url = base_url.rstrip("/")
@@ -104,10 +104,10 @@ class WorkspaceResource:
     def save_context(
         self,
         target_tool_id: str,
-        context: Union[HandoffContextPayload, Dict[str, Any]],
-        source_tool_id: Optional[str] = None,
+        context: HandoffContextPayload | dict[str, Any],
+        source_tool_id: str | None = None,
         ttl_seconds: int = 7 * 24 * 3600,
-        user: Optional[UserContext] = None,
+        user: UserContext | None = None,
     ) -> HandoffRecord:
         body = _build_create_handoff_body(
             source_tool_id=source_tool_id or self._client._cfg.app_id,
@@ -121,7 +121,7 @@ class WorkspaceResource:
     def get_context(
         self,
         context_id: str,
-        user: Optional[UserContext] = None,
+        user: UserContext | None = None,
     ) -> HandoffRecord:
         data = self._client._request(
             "GET", f"/api/workspace/handoffs/{context_id}", user=user
@@ -131,14 +131,14 @@ class WorkspaceResource:
     def list_recent_contexts(
         self,
         limit: int = 20,
-        user: Optional[UserContext] = None,
-    ) -> List[HandoffRecord]:
+        user: UserContext | None = None,
+    ) -> list[HandoffRecord]:
         data = self._client._request(
             "GET", "/api/workspace/handoffs", params={"limit": limit}, user=user
         )
         return [HandoffRecord.model_validate(item) for item in (data or [])]
 
-    def hello(self, user: Optional[UserContext] = None) -> Dict[str, Any]:
+    def hello(self, user: UserContext | None = None) -> dict[str, Any]:
         return self._client._request("GET", "/api/workspace/hello", user=user)
 
 
@@ -148,20 +148,20 @@ class PortalResource:
     def __init__(self, client: "DiagHubClient"):
         self._client = client
 
-    def get_context_options(self, user: Optional[UserContext] = None) -> ContextOptions:
+    def get_context_options(self, user: UserContext | None = None) -> ContextOptions:
         data = self._client._request("GET", "/api/portal/context/options", user=user)
         return ContextOptions.model_validate(data)
 
 
 class DiagHubClient:
-    """DiagHub 同步后端 SDK 客户端（Python 3.9+）。"""
+    """DiagHub 同步后端 SDK 客户端。"""
 
     def __init__(
         self,
         base_url: str = "http://127.0.0.1:8000",
         app_id: str = "tool-inspector",
-        app_secret: Optional[str] = None,
-        default_user: Optional[UserContext] = None,
+        app_secret: str | None = None,
+        default_user: UserContext | None = None,
         timeout: float = 10.0,
     ):
         self._cfg = _BaseClientConfig(
@@ -189,8 +189,8 @@ class DiagHubClient:
         method: str,
         path: str,
         json: Any = None,
-        params: Optional[Dict[str, Any]] = None,
-        user: Optional[UserContext] = None,
+        params: dict[str, Any] | None = None,
+        user: UserContext | None = None,
     ) -> Any:
         headers = _build_headers(
             app_id=self._cfg.app_id,
@@ -203,7 +203,7 @@ class DiagHubClient:
             raise DiagHubTransportError(f"调用主应用后端失败 ({method} {path}): {exc}") from exc
         return _unwrap_api_result(resp)
 
-    def health(self) -> Dict[str, Any]:
+    def health(self) -> dict[str, Any]:
         return self._request("GET", "/api/health")
 
 
@@ -216,10 +216,10 @@ class AsyncWorkspaceResource:
     async def save_context(
         self,
         target_tool_id: str,
-        context: Union[HandoffContextPayload, Dict[str, Any]],
-        source_tool_id: Optional[str] = None,
+        context: HandoffContextPayload | dict[str, Any],
+        source_tool_id: str | None = None,
         ttl_seconds: int = 7 * 24 * 3600,
-        user: Optional[UserContext] = None,
+        user: UserContext | None = None,
     ) -> HandoffRecord:
         body = _build_create_handoff_body(
             source_tool_id=source_tool_id or self._client._cfg.app_id,
@@ -235,7 +235,7 @@ class AsyncWorkspaceResource:
     async def get_context(
         self,
         context_id: str,
-        user: Optional[UserContext] = None,
+        user: UserContext | None = None,
     ) -> HandoffRecord:
         data = await self._client._request(
             "GET", f"/api/workspace/handoffs/{context_id}", user=user
@@ -245,14 +245,14 @@ class AsyncWorkspaceResource:
     async def list_recent_contexts(
         self,
         limit: int = 20,
-        user: Optional[UserContext] = None,
-    ) -> List[HandoffRecord]:
+        user: UserContext | None = None,
+    ) -> list[HandoffRecord]:
         data = await self._client._request(
             "GET", "/api/workspace/handoffs", params={"limit": limit}, user=user
         )
         return [HandoffRecord.model_validate(item) for item in (data or [])]
 
-    async def hello(self, user: Optional[UserContext] = None) -> Dict[str, Any]:
+    async def hello(self, user: UserContext | None = None) -> dict[str, Any]:
         return await self._client._request("GET", "/api/workspace/hello", user=user)
 
 
@@ -262,20 +262,20 @@ class AsyncPortalResource:
     def __init__(self, client: "AsyncDiagHubClient"):
         self._client = client
 
-    async def get_context_options(self, user: Optional[UserContext] = None) -> ContextOptions:
+    async def get_context_options(self, user: UserContext | None = None) -> ContextOptions:
         data = await self._client._request("GET", "/api/portal/context/options", user=user)
         return ContextOptions.model_validate(data)
 
 
 class AsyncDiagHubClient:
-    """DiagHub 异步后端 SDK 客户端（Python 3.9+）。"""
+    """DiagHub 异步后端 SDK 客户端。"""
 
     def __init__(
         self,
         base_url: str = "http://127.0.0.1:8000",
         app_id: str = "tool-inspector",
-        app_secret: Optional[str] = None,
-        default_user: Optional[UserContext] = None,
+        app_secret: str | None = None,
+        default_user: UserContext | None = None,
         timeout: float = 10.0,
     ):
         self._cfg = _BaseClientConfig(
@@ -303,8 +303,8 @@ class AsyncDiagHubClient:
         method: str,
         path: str,
         json: Any = None,
-        params: Optional[Dict[str, Any]] = None,
-        user: Optional[UserContext] = None,
+        params: dict[str, Any] | None = None,
+        user: UserContext | None = None,
     ) -> Any:
         headers = _build_headers(
             app_id=self._cfg.app_id,
@@ -319,5 +319,5 @@ class AsyncDiagHubClient:
             raise DiagHubTransportError(f"调用主应用后端失败 ({method} {path}): {exc}") from exc
         return _unwrap_api_result(resp)
 
-    async def health(self) -> Dict[str, Any]:
+    async def health(self) -> dict[str, Any]:
         return await self._request("GET", "/api/health")

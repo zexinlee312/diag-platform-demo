@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 
 class DiagHubError(Exception):
@@ -17,7 +17,7 @@ class DiagHubApiError(DiagHubError):
         code: int,
         message: str,
         status_code: int = 400,
-        request_id: Optional[str] = None,
+        request_id: str | None = None,
         detail: Any = None,
     ):
         self.code = code

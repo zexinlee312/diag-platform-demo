@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "diaghub-sdk"
 version = "0.1.0"
-description = "DiagHub 统一诊断应用中心后端接入 SDK（Python 3.9+）"
+description = "DiagHub 统一诊断应用中心后端接入 SDK（Python 3.10+）"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = [
-    "httpx>=0.25.0,<1.0.0",
-    "pydantic>=2.9.0,<2.14.0",
+    "httpx>=0.25.0",
+    "pydantic>=2.9.0",
 ]
 
 [tool.setuptools.packages.find]

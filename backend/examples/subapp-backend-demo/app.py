@@ -1,5 +1,5 @@
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from diaghub_sdk import (
     AsyncDiagHubClient,
@@ -20,7 +20,7 @@ TOOL_B_ID = os.getenv("SUBAPP_B_ID", "tool-terminal")
 TOOL_B_SECRET = os.getenv("SUBAPP_B_SECRET", "dev-secret-terminal")
 
 # 模拟仅存在于子应用 A 后端的原始数据文件与内部存储元数据（前端无权/无法完整持有）
-_BACKEND_INTERNAL_DATASETS: Dict[str, Dict[str, Any]] = {
+_BACKEND_INTERNAL_DATASETS: dict[str, dict[str, Any]] = {
     "node-k8s-worker-04-latency.json": {
         "fileName": "node-k8s-worker-04-latency.json",
         "format": "json",
@@ -51,14 +51,14 @@ class AnalyzeHandoffRequest(BaseModel):
 
 
 app = FastAPI(
-    title="DiagHub SubApp Backend Demo (Python 3.9+)",
+    title="DiagHub SubApp Backend Demo",
     description="轻量化子应用后端 Demo：验证子应用后端组装完整上下文并调用 diaghub-sdk 与主应用交互",
     version="0.1.0",
 )
 
 
 @app.get("/subapp/health")
-async def subapp_health() -> Dict[str, Any]:
+async def subapp_health() -> dict[str, Any]:
     async with AsyncDiagHubClient(
         base_url=DIAGHUB_BASE_URL,
         app_id=TOOL_A_ID,
@@ -73,7 +73,7 @@ async def subapp_health() -> Dict[str, Any]:
 
 
 @app.get("/subapp/context-options")
-async def get_portal_context_options(request: Request) -> Dict[str, Any]:
+async def get_portal_context_options(request: Request) -> dict[str, Any]:
     user = UserContext.from_headers(request.headers)
     async with AsyncDiagHubClient(
         base_url=DIAGHUB_BASE_URL,
@@ -89,7 +89,7 @@ async def get_portal_context_options(request: Request) -> Dict[str, Any]:
 async def subapp_a_analyze_and_handoff(
     payload: AnalyzeHandoffRequest,
     request: Request,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     模拟子应用 A 后端核心流程：
     1. 接收前端轻量交互参数；
@@ -100,7 +100,7 @@ async def subapp_a_analyze_and_handoff(
     if not dataset:
         raise HTTPException(status_code=404, detail=f"未找到后端数据集: {payload.fileId}")
 
-    suspects: List[Dict[str, Any]] = [
+    suspects: list[dict[str, Any]] = [
         item for item in dataset["samples"] if item["latency_ms"] >= payload.thresholdMs
     ]
     user = UserContext.from_headers(request.headers)
@@ -161,7 +161,7 @@ async def subapp_a_analyze_and_handoff(
 async def subapp_b_restore_context(
     context_id: str,
     request: Request,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     模拟子应用 B 后端核心流程：
     1. 接收前端传来的短句柄 contextId；
@@ -184,7 +184,7 @@ async def subapp_b_restore_context(
         ) from exc
 
     samples = (record.context.findings.suspectSamples if record.context.findings else None) or []
-    max_latency: Optional[int] = max((int(s.get("latency_ms", 0)) for s in samples), default=None)
+    max_latency: int | None = max((int(s.get("latency_ms", 0)) for s in samples), default=None)
     return {
         "contextId": record.handoffId,
         "restoredBy": TOOL_B_ID,

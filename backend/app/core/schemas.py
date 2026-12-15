@@ -1,4 +1,4 @@
-from typing import Generic, List, Optional, TypeVar
+from typing import Generic, TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -12,18 +12,18 @@ class ApiResult(BaseModel, Generic[T]):
 
     code: int = 0
     message: str = "ok"
-    data: Optional[T] = None
-    requestId: Optional[str] = Field(default_factory=get_request_id)
+    data: T | None = None
+    requestId: str | None = Field(default_factory=get_request_id)
 
 
 class PageResult(BaseModel, Generic[T]):
     """统一分页契约。"""
 
-    list: List[T]
+    list: list[T]
     total: int
     current: int
     pageSize: int
 
 
-def ok(data: Optional[T] = None, message: str = "ok") -> ApiResult[T]:
+def ok(data: T | None = None, message: str = "ok") -> ApiResult[T]:
     return ApiResult(code=0, message=message, data=data, requestId=get_request_id())

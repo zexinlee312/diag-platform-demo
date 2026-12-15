@@ -1,4 +1,4 @@
-# 轻量化子应用后端 Demo（Python 3.9+）
+# 轻量化子应用后端 Demo
 
 用于验证 **“子应用后端组装完整上下文 -> 调 `diaghub-sdk` 保存到主应用后端获取 `contextId` -> 目标子应用后端凭 `contextId` 还原上下文”** 的完整后端到后端（S2S）通信链路。
 
@@ -11,7 +11,7 @@ cd backend
 uvicorn app.main:app --reload --port 8000
 ```
 
-### 2. 创建子应用独立 Python 3.9+ 虚拟环境并启动 Demo（`8100` 端口）
+### 2. 创建子应用独立虚拟环境并启动 Demo（`8100` 端口）
 
 ```bash
 cd backend/examples/subapp-backend-demo

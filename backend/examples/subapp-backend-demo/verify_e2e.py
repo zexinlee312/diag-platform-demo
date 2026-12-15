@@ -1,6 +1,6 @@
 import json
 import sys
-from typing import Any, Dict
+from typing import Any
 
 from diaghub_sdk import DiagHubApiError, DiagHubClient, UserContext
 import httpx
@@ -33,7 +33,7 @@ def main() -> None:
         timeout=5.0,
     )
     res_a.raise_for_status()
-    handoff_info: Dict[str, Any] = res_a.json()
+    handoff_info: dict[str, Any] = res_a.json()
     context_id = handoff_info["contextId"]
     print("   subapp-a/analyze-and-handoff -> contextId =", context_id)
 

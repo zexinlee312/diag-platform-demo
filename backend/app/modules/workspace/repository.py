@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,10 +14,10 @@ class WorkspaceRepository:
         await self.db.refresh(row)
         return row
 
-    async def get_handoff(self, handoff_id: str) -> Optional[WorkspaceHandoff]:
+    async def get_handoff(self, handoff_id: str) -> WorkspaceHandoff | None:
         return await self.db.get(WorkspaceHandoff, handoff_id)
 
-    async def list_recent_handoffs(self, limit: int = 20) -> List[WorkspaceHandoff]:
+    async def list_recent_handoffs(self, limit: int = 20) -> list[WorkspaceHandoff]:
         stmt = (
             select(WorkspaceHandoff)
             .order_by(WorkspaceHandoff.created_at.desc())
