@@ -1,10 +1,12 @@
+from typing import Any, Dict, List
+
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.portal.models import PortalContextOption, PortalMenu, PortalMeta
 from app.modules.portal.repository import MENU_VERSION_KEY
 
-INITIAL_MENU_SEED: list[dict] = [
+INITIAL_MENU_SEED: List[Dict[str, Any]] = [
     {
         "id": "overview",
         "parent_id": None,
@@ -165,7 +167,7 @@ INITIAL_MENU_SEED: list[dict] = [
     ],
 ]
 
-INITIAL_CONTEXT_SEED: list[dict] = [
+INITIAL_CONTEXT_SEED: List[Dict[str, Any]] = [
     {"category": "cluster", "value": "prod-cn-east-01", "label": "prod-cn-east-01", "sort_order": 1},
     {"category": "cluster", "value": "prod-us-west-02", "label": "prod-us-west-02", "sort_order": 2},
     {"category": "cluster", "value": "staging-canary", "label": "staging-canary", "sort_order": 3},
@@ -178,7 +180,7 @@ INITIAL_CONTEXT_SEED: list[dict] = [
 ]
 
 
-def build_seed_menu_models() -> list[PortalMenu]:
+def build_seed_menu_models() -> List[PortalMenu]:
     return [PortalMenu(**item) for item in INITIAL_MENU_SEED]
 
 

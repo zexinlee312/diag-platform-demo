@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import Boolean, DateTime, Integer, String
 from sqlalchemy.dialects.postgresql import JSONB
@@ -17,19 +18,19 @@ class PortalMenu(Base):
     __tablename__ = "portal_menus"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    parent_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    parent_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
     type: Mapped[str] = mapped_column(String(16), nullable=False, default="item")
     title: Mapped[str] = mapped_column(String(128), nullable=False)
-    short_title: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    subtitle: Mapped[str | None] = mapped_column(String(256), nullable=True)
-    icon: Mapped[str | None] = mapped_column(String(256), nullable=True)
-    badge: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    short_title: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    subtitle: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
+    icon: Mapped[Optional[str]] = mapped_column(String(256), nullable=True)
+    badge: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     visible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     default_expanded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    required_roles: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
-    action: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    runtime: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    required_roles: Mapped[Optional[List[str]]] = mapped_column(JSONB, nullable=True)
+    action: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    runtime: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow

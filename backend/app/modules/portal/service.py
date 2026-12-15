@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Dict, List, Optional, Set, Union
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,7 +23,7 @@ def _next_version() -> str:
     return f"pg-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
 
 
-def _has_role_access(required_roles: list[str] | None, user_roles: list[str]) -> bool:
+def _has_role_access(required_roles: Optional[List[str]], user_roles: List[str]) -> bool:
     if not required_roles:
         return True
     if "admin" in user_roles:
@@ -30,7 +31,7 @@ def _has_role_access(required_roles: list[str] | None, user_roles: list[str]) ->
     return bool(set(required_roles).intersection(user_roles))
 
 
-def _row_to_schema(row: PortalMenu, children: list[MenuNodeSchema] | None = None) -> MenuNodeSchema:
+def _row_to_schema(row: PortalMenu, children: Optional[List[MenuNodeSchema]] = None) -> MenuNodeSchema:
     return MenuNodeSchema(
         id=row.id,
         type=row.type,  # type: ignore[arg-type]
@@ -73,16 +74,16 @@ class PortalService:
             and _has_role_access(row.required_roles, user.roles)
         ]
 
-        children_map: dict[str | None, list[PortalMenu]] = {}
+        children_map: Dict[Optional[str], List[PortalMenu]] = {}
         for row in filtered:
             children_map.setdefault(row.parent_id, []).append(row)
 
-        def build(parent_id: str | None) -> list[MenuNodeSchema]:
+        def build(parent_id: Optional[str]) -> List[MenuNodeSchema]:
             siblings = sorted(
                 children_map.get(parent_id, []),
                 key=lambda r: (r.sort_order, r.id),
             )
-            nodes: list[MenuNodeSchema] = []
+            nodes: List[MenuNodeSchema] = []
             for row in siblings:
                 if row.type == "group":
                     sub = build(row.id)
@@ -96,13 +97,13 @@ class PortalService:
 
     async def replace_menu_tree(
         self,
-        menus: list[MenuNodeSchema],
+        menus: List[MenuNodeSchema],
         user: CurrentUser,
     ) -> MenuTreeResponse:
-        flat_rows: list[PortalMenu] = []
-        seen_ids: set[str] = set()
+        flat_rows: List[PortalMenu] = []
+        seen_ids: Set[str] = set()
 
-        def flatten(nodes: list[MenuNodeSchema], parent_id: str | None) -> None:
+        def flatten(nodes: List[MenuNodeSchema], parent_id: Optional[str]) -> None:
             for idx, node in enumerate(nodes):
                 if node.id in seen_ids:
                     raise AppException(
@@ -142,7 +143,7 @@ class PortalService:
         await self.repo.replace_all_menus(build_seed_menu_models(), _next_version())
         return await self.get_menu_tree(user=user)
 
-    async def delete_menu(self, menu_id: str) -> dict[str, int | str]:
+    async def delete_menu(self, menu_id: str) -> Dict[str, Union[int, str]]:
         existing = await self.repo.get_menu_by_id(menu_id)
         if not existing:
             raise AppException(code=20404, message=f"菜单节点不存在: {menu_id}", status_code=404)
@@ -151,9 +152,9 @@ class PortalService:
 
     async def get_context_options(self) -> ContextOptionsResponse:
         rows = await self.repo.list_context_options()
-        clusters: list[ContextOptionItem] = []
-        nodes: list[ContextOptionItem] = []
-        time_ranges: list[ContextOptionItem] = []
+        clusters: List[ContextOptionItem] = []
+        nodes: List[ContextOptionItem] = []
+        time_ranges: List[ContextOptionItem] = []
 
         for row in rows:
             item = ContextOptionItem(value=row.value, label=row.label)

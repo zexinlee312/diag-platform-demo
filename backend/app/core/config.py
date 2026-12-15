@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import List
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -12,7 +13,7 @@ class Settings(BaseSettings):
 
     app_name: str = "diaghub-backend"
     debug: bool = True
-    cors_origins: list[str] = ["*"]
+    cors_origins: List[str] = ["*"]
     database_url: str = "postgresql+asyncpg://diag:diag_pass@127.0.0.1:5432/diag_db"
     port: int = 8000
 

@@ -1,6 +1,4 @@
-from __future__ import annotations
-
-from typing import Literal
+from typing import Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,24 +12,24 @@ class MenuActionSchema(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     type: Literal["open_tab", "open_drawer", "external_link", "dispatch_command"] = "open_tab"
-    keepAlive: bool | None = None
-    defaultParams: dict[str, str] | None = None
-    drawerWidth: str | None = None
-    url: str | None = None
-    target: Literal["_blank", "_self"] | None = None
-    command: str | None = None
-    confirmText: str | None = None
+    keepAlive: Optional[bool] = None
+    defaultParams: Optional[Dict[str, str]] = None
+    drawerWidth: Optional[str] = None
+    url: Optional[str] = None
+    target: Optional[Literal["_blank", "_self"]] = None
+    command: Optional[str] = None
+    confirmText: Optional[str] = None
 
 
 class MenuRuntimeSchema(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     mode: Literal["builtin", "monorepo", "iframe"]
-    componentKey: str | None = None
-    entry: str | None = None
-    preload: bool | None = None
-    syncRoute: bool | None = None
-    sandbox: str | None = None
+    componentKey: Optional[str] = None
+    entry: Optional[str] = None
+    preload: Optional[bool] = None
+    syncRoute: Optional[bool] = None
+    sandbox: Optional[str] = None
 
 
 class MenuNodeSchema(BaseModel):
@@ -40,17 +38,17 @@ class MenuNodeSchema(BaseModel):
     id: str = Field(..., min_length=1, max_length=64)
     type: Literal["group", "item"] = "item"
     title: str = Field(..., min_length=1, max_length=128)
-    shortTitle: str | None = Field(default=None, max_length=32)
-    subtitle: str | None = Field(default=None, max_length=256)
-    icon: str | None = Field(default=None, max_length=256)
-    badge: MenuBadgeSchema | None = None
+    shortTitle: Optional[str] = Field(default=None, max_length=32)
+    subtitle: Optional[str] = Field(default=None, max_length=256)
+    icon: Optional[str] = Field(default=None, max_length=256)
+    badge: Optional[MenuBadgeSchema] = None
     order: int = 100
     visible: bool = True
     defaultExpanded: bool = True
-    requiredRoles: list[str] | None = None
-    children: list[MenuNodeSchema] | None = None
-    action: MenuActionSchema | None = None
-    runtime: MenuRuntimeSchema | None = None
+    requiredRoles: Optional[List[str]] = None
+    children: Optional[List["MenuNodeSchema"]] = None
+    action: Optional[MenuActionSchema] = None
+    runtime: Optional[MenuRuntimeSchema] = None
 
 
 MenuNodeSchema.model_rebuild()
@@ -58,11 +56,11 @@ MenuNodeSchema.model_rebuild()
 
 class MenuTreeResponse(BaseModel):
     version: str
-    menus: list[MenuNodeSchema]
+    menus: List[MenuNodeSchema]
 
 
 class ReplaceMenuTreeRequest(BaseModel):
-    menus: list[MenuNodeSchema]
+    menus: List[MenuNodeSchema]
 
 
 class ContextOptionItem(BaseModel):
@@ -71,6 +69,6 @@ class ContextOptionItem(BaseModel):
 
 
 class ContextOptionsResponse(BaseModel):
-    clusters: list[ContextOptionItem]
-    nodes: list[ContextOptionItem]
-    timeRanges: list[ContextOptionItem]
+    clusters: List[ContextOptionItem]
+    nodes: List[ContextOptionItem]
+    timeRanges: List[ContextOptionItem]

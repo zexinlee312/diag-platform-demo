@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from typing import List
 from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -76,7 +77,7 @@ class WorkspaceService:
             )
         return _to_response(row)
 
-    async def list_recent_handoffs(self, limit: int = 20) -> list[HandoffResponse]:
+    async def list_recent_handoffs(self, limit: int = 20) -> List[HandoffResponse]:
         rows = await self.repo.list_recent_handoffs(limit=limit)
         now = datetime.now(timezone.utc)
         return [_to_response(r) for r in rows if r.expires_at > now]
